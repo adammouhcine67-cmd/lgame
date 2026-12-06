@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Night</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud, happy game night with friends — big buttons, quick to read across a table
+   IDEA: a stack of game boxes on a shelf; open one and it becomes the table
+   PICTURE: the shelf of bright game boxes, each with a drawn icon; inside, the game board fills the screen
+   COLOUR and TYPE: warm off-white table, ink #15171d, each box its own strong colour; Archivo Black + Archivo
+   LAYOUT: home = title + game box grid; each game = back bar, then setup, then play area */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ea,#101317);--paper:light-dark(#fff,#1a1f27);--ink:light-dark(#15171d,#eef1f5);--mute:light-dark(#5d6470,#9aa3b2);--line:light-dark(#ddd8cb,#2c3440);--g:light-dark(#0a5bd6,#5b9bff);--bad:light-dark(#d6402a,#ff7a62);--ok:light-dark(#127a3f,#4fd18a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Archivo Black",Archivo,sans-serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(20px,3.5vw,44px) max(4vw,16px)}.wrap{max-width:1200px;margin:0 auto}
+input,select,button{font:inherit;font-size:16px;color:inherit}
+input,select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--paper);padding:0 10px;width:100%}
+button{min-height:44px;border-radius:10px;border:2px solid var(--ink);background:var(--paper);padding:0 16px;font-weight:700;cursor:pointer}
+button.go{background:var(--g);border-color:var(--g);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* GitHub version: link phones through Supabase Realtime broadcast (no tables needed) */
+if(!window.claude){(function(){
+  var SB_URL='https://kughalejiydqtseuyrni.supabase.co';
+  var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt1Z2hhbGVqaXlkcXRzZXV5cm5pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA2MzY1NTAsImV4cCI6MjA5NjIxMjU1MH0.Eti8hM2qhHJnhaDmzVR0I2K7zOEiK8H2KEBJeWJiLE8';
+  var sb=null;try{sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
+  var peer='w'+Math.random().toString(36).slice(2,10);
+  function mk(name){
+    var subs={},conn=false,connL=[];
+    var ch=sb.channel('gamenight-'+name,{config:{broadcast:{self:false,ack:false}}});
+    ch.on('broadcast',{event:'m'},function(msg){var p=msg&&msg.payload||{};var fs=subs[p.t]||[];for(var i=0;i<fs.length;i++){try{fs[i]({topic:p.t,data:p.d,peer:p.p,sameTab:false,isMe:false,kind:'viewer',guest:false,by:null})}catch(e){}}});
+    ch.subscribe(function(st){var c=st==='SUBSCRIBED';if(c!==conn){conn=c;connL.forEach(function(f){try{f(conn)}catch(e){}})}});
+    return {name:name,
+      emit:function(t,d){if(!conn)return Promise.resolve();return ch.send({type:'broadcast',event:'m',payload:{t:t,d:d,p:peer}}).then(function(){})},
+      on:function(t,f){(subs[t]=subs[t]||[]).push(f);return function(){subs[t]=(subs[t]||[]).filter(function(x){return x!==f})}},
+      onConnection:function(f){connL.push(f);setTimeout(function(){f(conn)},0);return function(){}},
+      connected:function(){return conn},presence:function(){return Promise.resolve()},peers:function(){return []},onPeers:function(){return function(){}},
+      leave:function(){try{return sb.removeChannel(ch)}catch(e){return Promise.resolve()}}};
+  }
+  var lobby=null;
+  window.claude={use:function(n){if(!sb)return Promise.resolve(null);if(n==='room'){if(!lobby){lobby=mk('lobby');lobby.join=function(nm){return Promise.resolve(mk(nm))}}return Promise.resolve(lobby)}return Promise.resolve(null)}};
+})()}
+</script>
+</head>
+<body>
+
+<style>
+.home h1{font-size:clamp(40px,8vw,72px)}
+.home p.lead{max-width:60ch;color:var(--mute);margin:10px 0 0}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:16px;margin-top:26px}
+.box{position:relative;display:grid;align-content:end;gap:6px;min-height:200px;padding:18px;border-radius:18px;border:0;text-align:left;color:#fff;background:var(--c);box-shadow:0 8px 0 color-mix(in srgb,var(--c) 60%,#000),0 18px 30px -18px #000a;text-decoration:none;font-weight:400;transition:transform .15s}
+.box:hover{transform:translateY(-4px)}
+.box svg{position:absolute;top:14px;right:14px;width:74px;height:74px}
+.box b{font-family:"Archivo Black",sans-serif;font-size:24px;line-height:1.05;font-weight:400}
+.box span{font-size:15px;opacity:.92;max-width:28ch}
+.box em{position:absolute;top:16px;left:16px;font-style:normal;font-size:13px;font-weight:700;background:#0003;padding:2px 10px;border-radius:999px}
+.sec{margin-top:34px;font-size:22px}
+</style>
+<section class="band home" id="home"><div class="wrap">
+  <h1>Game Night</h1>
+  <p class="lead">Every game from our chat in one place. Pick a box. Most games are played by passing one device around; Restaurant Rush links several phones together.</p>
+  <h2 class="sec">New games — never the same twice</h2>
+  <div class="shelf" id="shelfNew"></div>
+  <h2 class="sec">Desk games you already have</h2>
+  <div class="shelf" id="shelfOld"></div>
+</div></section>
+
+<style>
+.gbar{position:sticky;top:0;z-index:5;background:var(--c);color:#fff}
+.gbar .wrap{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.gbar button{background:#fff2;border-color:#fff6;color:#fff}
+.gbar h2{font-size:clamp(22px,4vw,32px)}
+.game{--c:var(--g)}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+.panel h3{font-size:20px;margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);border-radius:999px;padding:0 14px}
+.chip[aria-pressed=true]{background:var(--c);color:#fff;border-color:var(--c)}
+.hint{color:var(--mute);font-size:14px;margin:6px 0 0}
+.big{font-family:"Archivo Black",sans-serif;font-size:clamp(28px,6vw,48px);line-height:1.05}
+.card{border-radius:18px;padding:22px;background:var(--c);color:#fff;display:grid;gap:10px;box-shadow:0 14px 30px -18px #000a}
+.card .k{font-size:13px;opacity:.85;font-weight:700}
+.list{display:grid;gap:8px}
+.li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.timer{font-family:"Archivo Black",sans-serif;font-size:40px;font-variant-numeric:tabular-nums}
+.good{color:var(--ok)}.badc{color:var(--bad)}
+label.f{display:grid;gap:4px;font-size:14px;font-weight:600}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+</style>
+
+<!-- ===== TOWN LIFE ===== -->
+<style>
+.tl-top{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.tl-top div{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.tl-top b{display:block;font-family:"Archivo Black",sans-serif;font-weight:400;font-size:22px}
+.tl-top small{color:var(--mute);font-size:13px}
+@media(max-width:560px){.tl-top{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tl-ban{border-radius:14px;padding:12px 14px;font-weight:700;margin-bottom:10px;color:#fff}
+.tl-ban.mis{background:#2a8bf2}.tl-ban.chaos{background:#d6402a;animation:pop .4s}.tl-ban.act{background:#b8569a}.tl-ban.bad{background:#59616e}.tl-ban.good{background:#127a3f}
+.tl-ban small{display:block;font-weight:400;opacity:.92}
+.tl-map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:520px){.tl-map{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pl{display:grid;gap:6px;align-content:start;min-height:104px;padding:10px;border-radius:14px;border:2px solid var(--line);background:var(--paper);text-align:left;font-weight:400}
+.pl b{font-family:"Archivo Black",sans-serif;font-weight:400;font-size:16px}
+.pl small{color:var(--mute);font-size:12px}
+.pl[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.pl .who{display:flex;flex-wrap:wrap;gap:4px}
+.av{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 8px;border-radius:999px;color:#fff;font-size:13px;font-weight:700}
+.tl-here .row{margin-bottom:8px}
+.tl-here button{min-height:40px}
+.tl-log{font-size:14px;color:var(--mute);display:grid;gap:2px;max-height:160px;overflow:auto}
+.tl-modal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#000a;padding:16px}
+.tl-modal .box{background:var(--paper);color:var(--ink);border-radius:18px;padding:20px;max-width:420px;width:100%;display:grid;gap:12px;text-align:center}
+.tl-modal h3{font-size:24px}
+.tl-modal .big{font-size:44px}
+.tap{min-height:120px!important;font-size:28px!important;border-radius:18px!important;background:var(--c)!important;color:#fff!important;border:0!important}
+.lob-p{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+<section class="game" id="g-town" hidden style="--c:#2a8bf2">
+  <div class="gbar band" style="padding-block:12px"><div class="wrap"><h2>Town Life</h2><span class="timer" id="tlT">10:00</span><button data-home>All games</button></div></div>
+  <div class="band"><div class="wrap">
+    <div class="panel" id="tlLobby"><h3>Join the town</h3>
+      <div class="g2"><label class="f">Your name<input id="tlName" maxlength="16" placeholder="e.g. Adam"></label><label class="f">Table code (same on every phone)<input id="tlCode" maxlength="12" placeholder="e.g. house1"></label></div>
+      <div style="margin-top:10px"><span style="font-weight:700">Jobs:</span><div id="tlJobs" style="margin-top:6px"></div><p class="hint" id="tlJobInfo"></p></div>
+      <p class="hint" id="tlConn">Connecting…</p>
+      <div class="lob-p" id="tlLobbyPlayers"></div>
+      <div class="row" style="margin-top:10px"><button class="go" id="tlStart">Start the 10-minute game</button><a href="https://claude.ai/artifact/5qRNp4JEkwesUGtz2GykyS" target="_blank" rel="noopener" style="color:var(--g);font-weight:700">Hear the rules</a></div>
+      <div style="margin-top:14px"><span style="font-weight:700">Rooms in your house</span> <span class="hint">(the person who presses Start decides)</span><div class="row" style="margin-top:6px"><label class="f" style="max-width:180px">How many rooms<select id="tlNRooms"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label></div><div class="g2" id="tlRoomsEd" style="margin-top:8px"></div><p class="hint">Name each room (e.g. A, B, C, D) and say what it is in the game. Jobs work in their room type (Chef → Café, Cop → Police, Doctor → Hospital, Shop Owner → Shop, Burglar → Bank). If a type is missing, that job can work in any room. Everyone also has Home (their bedroom).</p></div>
+    </div>
+    <div id="tlGame" hidden>
+      <div class="tl-top"><div><small>You</small><b id="tlMe"></b></div><div><small>Coins</small><b id="tlMoney" class="num">0</b></div><div><small>Stars</small><b id="tlStars" class="num">0</b></div><div><small>Score</small><b id="tlScore" class="num">0</b></div></div>
+      <div id="tlBans"></div>
+      <div class="panel"><h3>Town map — walk there for real, then tap</h3><div class="tl-map" id="tlMap"></div></div>
+      <div class="panel tl-here"><h3 id="tlHereH">Here with you</h3><div id="tlHere"></div><div class="row" id="tlWorkRow" style="margin-top:6px"></div></div>
+      <div class="panel"><h3>Town news</h3><div class="tl-log" id="tlLog"></div></div>
+    </div>
+    <div class="panel" id="tlEnd" hidden></div>
+    <p class="hint" id="tlDiag" style="font-size:12px;opacity:.7"></p>
+  </div></div>
+  <div class="tl-modal" id="tlModal" hidden><div class="box" id="tlBox"></div></div>
+</section>
+
+<!-- ===== FRONT DESK SHOWDOWN ===== -->
+<style>
+.fd-pat{height:14px;border-radius:8px;background:var(--line);overflow:hidden}.fd-pat i{display:block;height:100%;background:var(--ok);transition:width .4s}
+.fd-pat.low i{background:var(--bad)}
+.fd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.fd-cat{border:1px solid var(--line);border-radius:12px;padding:10px}
+.fd-cat b{display:block;margin-bottom:6px}
+.fd-cat .chip{min-height:38px;font-size:14px;padding:0 12px}
+.fd-cat.mirror .chip{pointer-events:none}
+.fd-cat.hit{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}.fd-cat.miss{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
+.mood{display:flex;gap:10px}.mood button{font-size:30px;min-width:72px;min-height:64px}
+.fd-alert{background:var(--bad);color:#fff;border-radius:14px;padding:14px 16px;font-weight:700;font-size:18px;animation:pop .4s}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+.stars button{font-size:34px;min-width:60px;min-height:60px;background:none;border-color:var(--line)}
+.res-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+</style>
+<section class="game" id="g-desk" hidden style="--c:#7a3fd1">
+  <div class="gbar band" style="padding-block:12px"><div class="wrap"><h2>Front Desk Showdown</h2><span class="timer" id="fdT">3:00</span><button data-home>All games</button></div></div>
+  <div class="band"><div class="wrap">
+    <div class="panel" id="fdLobby"><h3>Set up this phone</h3>
+      <div class="g2"><label class="f">Your name<input id="fdName" maxlength="20" placeholder="e.g. Adam"></label><label class="f">Table code (same on both phones)<input id="fdCode" maxlength="12" placeholder="e.g. table1"></label></div>
+      <div class="row" style="margin-top:10px"><span style="font-weight:700">I am the:</span><div class="chips" id="fdRole"></div></div>
+      <div class="row" style="margin-top:10px"><span style="font-weight:700">Desk:</span><div class="chips" id="fdDeskPick"></div></div>
+      <p class="hint" id="fdConn">Connecting…</p>
+      <div class="row" style="margin-top:6px"><button class="go" id="fdStart">New customer — start round</button></div>
+    </div>
+    <div id="fdRound" hidden>
+      <div class="panel"><div class="row" style="justify-content:space-between"><h3 id="fdHead" style="margin:0"></h3><span class="hint" id="fdWho" style="margin:0"></span></div>
+        <div style="margin-top:10px"><div class="hint" style="margin:0 0 4px">Customer patience</div><div class="fd-pat" id="fdPat"><i style="width:100%"></i></div></div></div>
+      <div id="fdTwist"></div>
+      <div class="panel" id="fdCardP" hidden><div class="row" style="justify-content:space-between"><h3 style="margin:0">Your secret customer card</h3><button id="fdHide">Hide card</button></div><div class="card" id="fdCard" style="margin-top:10px"></div></div>
+      <div class="panel" id="fdMoodP" hidden><h3>React to the desk worker</h3><div class="mood"><button data-mood="5" aria-label="Happy">😊</button><button data-mood="0" aria-label="Meh">😐</button><button data-mood="-12" aria-label="Angry">😠</button></div><p class="hint">Angry drains their patience bar fast. Happy refills it a little.</p></div>
+      <div class="panel"><h3 id="fdFormH"></h3><div class="fd-grid" id="fdForm"></div>
+        <div class="row" style="margin-top:12px" id="fdConfirmRow"><button class="go" id="fdConfirm">Confirm booking</button><span class="hint" style="margin:0">Only confirm when you've asked everything!</span></div></div>
+      <div class="panel" id="fdRateP" hidden><h3>How was the service? Rate them!</h3><div class="stars row" id="fdStars"></div></div>
+      <div class="panel" id="fdResP" hidden></div>
+    </div>
+    <div class="panel"><h3>Scoreboard</h3><div class="list" id="fdBoard"></div><p class="hint">Points go to whoever was at the desk. Swap roles every round!</p></div>
+  </div></div>
+</section>
+
+<!-- ===== MYSTERY CUSTOMER ===== -->
+<section class="game" id="g-mystery" hidden style="--c:#d6402a">
+  <div class="gbar band" style="padding-block:12px"><div class="wrap"><h2>Mystery Customer</h2><button data-home>All games</button></div></div>
+  <div class="band"><div class="wrap">
+    <div class="panel"><h3>How it works</h3><p style="margin:0">One player is the <b>customer</b>, one is the <b>agent</b>. The customer secretly peeks at their card and acts it out — answer only what the agent asks! The agent fills in the order sheet. Then reveal: 1 point per wish guessed right, +2 if the agent kept their cool with the personality. Swap roles every round.</p></div>
+    <div class="panel"><div class="row"><span style="font-weight:700">Desk:</span><div class="chips" id="mDesk"></div><button class="go" id="mNew">New customer card</button></div></div>
+    <div id="mPlay" hidden>
+      <div class="panel"><h3>1 · Customer only — hand the device over</h3>
+        <button id="mPeek">Hold to peek at your secret card</button>
+        <div class="card" id="mCard" hidden style="margin-top:12px"></div>
+        <p class="hint">Let go to hide it. Then give the device to the agent.</p></div>
+      <div class="panel"><h3>2 · Agent — fill in what the customer wants</h3><div class="g2" id="mSheet"></div>
+        <div class="row" style="margin-top:12px"><button class="go" id="mReveal">Reveal and score</button></div></div>
+      <div class="panel" id="mResult" hidden></div>
+    </div>
+    <div class="panel"><h3>Scores</h3><div class="row" id="mScore"></div><p class="hint">Tap a name to add the round's points to them.</p></div>
+  </div></div>
+</section>
+
+<!-- ===== RESTAURANT RUSH ===== -->
+<style>
+.st{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.order{border:2px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px;background:var(--paper)}
+.order.urgent{border-color:var(--bad)}
+.bubble{background:light-dark(#fff4e0,#2b2416);border-radius:14px;padding:10px 12px;font-weight:600}
+.pat{height:6px;border-radius:4px;background:var(--line);overflow:hidden}.pat i{display:block;height:100%;background:var(--ok)}
+.order.urgent .pat i{background:var(--bad)}
+.ings{display:flex;flex-wrap:wrap;gap:6px}.ings button{min-height:40px;padding:0 12px;border-color:var(--line)}
+.ings button.done{background:var(--ok);border-color:var(--ok);color:#fff}
+.score4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.score4 div{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.score4 b{display:block;font-family:"Archivo Black";font-size:28px;font-weight:400}
+.till{display:grid;gap:8px}.screen{display:flex;justify-content:space-between;align-items:center;background:#101a14;color:#7dffb0;border-radius:10px;padding:8px 12px;font-weight:700}.screen b{font-family:"Archivo Black",sans-serif;font-size:22px;font-weight:400}.screen.over{color:#ff8a7a}
+.rzgo{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:color-mix(in srgb,#d97a00 88%,transparent);color:#fff;font-family:"Archivo Black",sans-serif;font-size:clamp(60px,18vw,180px);pointer-events:none;text-align:center}
+@media(max-width:520px){.score4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="game" id="g-rush" hidden style="--c:#d97a00">
+  <div class="gbar band" style="padding-block:12px"><div class="wrap"><h2>Restaurant Rush</h2><span class="timer" id="rzT">3:00</span><button data-home>All games</button></div></div>
+  <div class="band"><div class="wrap">
+    <div class="panel"><h3>Pick your station on this device</h3>
+      <div class="chips" id="rzSt"></div>
+      <p class="hint" id="rzMode">Connecting…</p><p class="hint" id="rzDiag" style="font-size:12px;opacity:.7"></p>
+      <div class="row" style="margin-top:10px"><button class="go" id="rzStart">Start a 3-minute rush</button><button id="rzStop">End game</button></div>
+    </div>
+    <div class="score4"><div><b id="rzStars">0</b>Stars</div><div><b id="rzServed">0</b>Served</div><div><b id="rzWrong">0</b>Mistakes</div><div><b id="rzLeft">0</b>Walked out</div></div>
+    <p class="hint" id="rzMsg" style="font-weight:700"></p>
+    <div id="rzGo" class="rzgo" hidden aria-live="assertive"></div>
+    <div class="st" style="margin-top:14px">
+      <div class="panel" id="pW"><h3>🧑‍🍳 Waiter — take orders</h3><p class="hint">Read what the customer says, then send the right dish and allergy note to the kitchen.</p><div class="list" id="rzW"></div></div>
+      <div class="panel" id="pC"><h3>🔥 Chef — cook</h3><p class="hint">Tap the ingredients in recipe order. Leave out anything the ticket says they're allergic to.</p><div class="list" id="rzC"></div></div>
+      <div class="panel" id="pK"><h3>💳 Cashier — ring it up</h3><p class="hint">Ring up the dish, add 10% service, then tap notes and coins to give the right change. Get it wrong and you start again!</p><div class="list" id="rzK"></div></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ===== PITCH BATTLE ===== -->
+<section class="game" id="g-pitch" hidden style="--c:#0b7d70">
+  <div class="gbar band" style="padding-block:12px"><div class="wrap"><h2>Pitch Battle</h2><button data-home>All games</button></div></div>
+  <div class="band"><div class="wrap">
+    <div class="panel"><h3>Players</h3><div class="g2" id="pNames"></div><div class="row" style="margin-top:10px"><label class="f" style="max-width:160px">Players<select id="pN"><option>2</option><option selected>3</option><option>4</option></select></label><button class="go" id="pDeal">Deal new cards</button></div></div>
+    <div id="pPlay" hidden>
+      <div class="panel"><h3 id="pWho"></h3><div class="card" id="pCards"></div>
+        <div class="row" style="margin-top:12px"><span class="timer" id="pT">2:00</span><button id="pGo">Start 2-minute pitch</button><button class="go" id="pNext">Next pitcher</button></div>
+        <p class="hint">Invent a business using all 3 cards. Give it a name, a price and a reason people need it.</p></div>
+    </div>
+    <div class="panel" id="pInvest" hidden><h3>Investors — share out your 10,000 coins</h3><p class="hint">Each player gives coins to the other players' businesses. You can't invest in your own.</p><div id="pInv"></div><button class="go" id="pTally" style="margin-top:10px">Count the money</button></div>
+    <div class="panel" id="pRes" hidden></div>
+  </div></div>
+</section>
+
+<!-- ===== STOCK MARKET ===== -->
+<section class="game" id="g-stocks" hidden style="--c:#1f4fd1">
+  <div class="gbar band" style="padding-block:12px"><div class="wrap"><h2>Stock Market Night</h2><button data-home>All games</button></div></div>
+  <div class="band"><div class="wrap">
+    <div class="panel"><div class="row"><label class="f" style="max-width:160px">Players<select id="sN"><option>2</option><option selected>3</option><option>4</option></select></label><button class="go" id="sNew">New game</button></div><p class="hint">Pretend companies and pretend coins. Everyone starts with 10,000. 10 rounds. Richest wins.</p></div>
+    <div id="sPlay" hidden>
+      <div class="card" id="sNews"></div>
+      <div class="panel" style="margin-top:16px"><h3 id="sTurn"></h3><div class="scroll"><table><thead><tr><th>Company</th><th>Price</th><th>Change</th><th>You own</th><th>Trade</th></tr></thead><tbody id="sTab"></tbody></table></div>
+        <div class="row" style="margin-top:12px"><b id="sCash"></b><button class="go" id="sDone">Done — next player</button></div></div>
+      <div class="panel"><h3>Leaderboard</h3><div class="list" id="sBoard"></div></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ===== HOTEL TYCOON ===== -->
+<section class="game" id="g-tycoon" hidden style="--c:#0f5c4a">
+  <div class="gbar band" style="padding-block:12px"><div class="wrap"><h2>Hotel Tycoon</h2><button data-home>All games</button></div></div>
+  <div class="band"><div class="wrap">
+    <div class="panel"><div class="row"><label class="f" style="max-width:160px">Players<select id="tN"><option>2</option><option selected>3</option><option>4</option></select></label><button class="go" id="tNew">New game</button></div><p class="hint">Everyone runs a 20-room hotel for 7 days. Choose your price, staff and upgrades in secret — then see who the guests pick.</p></div>
+    <div id="tPlay" hidden>
+      <div class="card" id="tEvent"></div>
+      <div class="panel" style="margin-top:16px"><h3 id="tTurn"></h3>
+        <div class="g2"><label class="f">Room price<select id="tPrice"><option value="150">150 coins (cheap)</option><option value="250" selected>250 coins (normal)</option><option value="400">400 coins (fancy)</option></select></label>
+        <label class="f">Staff today<select id="tStaff"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></label>
+        <label class="f">Upgrade spend<select id="tUp"><option value="0">Nothing</option><option value="300">300 · new pillows</option><option value="800">800 · new pool toys</option><option value="1500">1500 · rooftop bar</option></select></label></div>
+        <p class="hint">Staff cost 100 each a day. Hotel bills are 600 a day. More stars = more guests.</p>
+        <button class="go" id="tLock" style="margin-top:10px">Lock in — pass to next player</button></div>
+      <div class="panel"><h3>Hotels</h3><div class="scroll"><table><thead><tr><th>Hotel</th><th>Money</th><th>Stars</th><th>Guests yesterday</th></tr></thead><tbody id="tBoard"></tbody></table></div><div id="tLog" class="hint"></div></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ===== UNDERCOVER SPY ===== -->
+<section class="game" id="g-spy" hidden style="--c:#2b2f3a">
+  <div class="gbar band" style="padding-block:12px"><div class="wrap"><h2>Undercover Spy</h2><button data-home>All games</button></div></div>
+  <div class="band"><div class="wrap">
+    <div class="panel"><div class="row"><label class="f" style="max-width:160px">Players<select id="yN"><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+      <label class="f" style="max-width:220px">Spy gets<select id="yMode"><option value="none">No word at all</option><option value="close">A similar word</option></select></label><button class="go" id="yNew">New round</button></div>
+      <p class="hint">Everyone gets the same secret place — except the spy. Take turns saying one clue. Find the spy before they guess the place!</p></div>
+    <div class="panel" id="yPass" hidden><h3 id="yWho"></h3><button id="yShow">Hold to see your word</button><div class="big" id="yWord" hidden style="margin-top:12px"></div><button class="go" id="yNext" style="margin-top:12px">Hide and pass on</button></div>
+    <div class="panel" id="yTalk" hidden><h3>Everyone has looked. Start talking!</h3><div class="row"><span class="timer" id="yT">3:00</span><button id="yGo">Start timer</button><button class="go" id="yVote">Time to vote</button></div><p class="hint" id="yFirst"></p></div>
+    <div class="panel" id="yRev" hidden></div>
+  </div></div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=n=>Math.round(n).toLocaleString();
+const mmss=s=>Math.floor(s/60)+':'+String(Math.max(0,s%60)).padStart(2,'0');
+const hold=(btn,el)=>{const on=e=>{e.preventDefault();el.hidden=false},off=()=>el.hidden=true;btn.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(x=>btn.addEventListener(x,off));btn.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')el.hidden=false});btn.addEventListener('keyup',off)};
+function countdown(el,secs,done){let t=secs;el.textContent=mmss(t);clearInterval(el._i);el._i=setInterval(()=>{t--;el.textContent=mmss(t);if(t<=0){clearInterval(el._i);done&&done()}},1000)}
+
+/* ---------- HOME ---------- */
+const IC={
+ mystery:'<svg viewBox="0 0 74 74"><circle cx="37" cy="30" r="20" fill="#fff3"/><path d="M14 30h46l-6-14H20z" fill="#fff"/><rect x="10" y="28" width="54" height="6" rx="3" fill="#fff"/><circle cx="28" cy="42" r="6" fill="none" stroke="#fff" stroke-width="3"/><circle cx="46" cy="42" r="6" fill="none" stroke="#fff" stroke-width="3"/></svg>',
+ rush:'<svg viewBox="0 0 74 74"><ellipse cx="37" cy="48" rx="28" ry="8" fill="#fff3"/><path d="M12 46a25 25 0 0150 0z" fill="#fff"/><circle cx="37" cy="18" r="4" fill="#fff"/><path d="M55 10l6 6M60 22h8" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>',
+ pitch:'<svg viewBox="0 0 74 74"><path d="M37 8a18 18 0 00-10 33v8h20v-8A18 18 0 0037 8z" fill="#fff"/><rect x="28" y="52" width="18" height="6" rx="3" fill="#fff9"/><rect x="31" y="61" width="12" height="5" rx="2.5" fill="#fff6"/></svg>',
+ stocks:'<svg viewBox="0 0 74 74"><rect x="8" y="44" width="10" height="20" fill="#fff6"/><rect x="24" y="34" width="10" height="30" fill="#fff9"/><rect x="40" y="24" width="10" height="40" fill="#fffc"/><rect x="56" y="12" width="10" height="52" fill="#fff"/><path d="M8 34L28 18l14 10 24-20" fill="none" stroke="#fff" stroke-width="4"/></svg>',
+ tycoon:'<svg viewBox="0 0 74 74"><rect x="14" y="16" width="46" height="50" rx="3" fill="#fff"/><g fill="#0f5c4a"><rect x="20" y="22" width="8" height="8"/><rect x="33" y="22" width="8" height="8"/><rect x="46" y="22" width="8" height="8"/><rect x="20" y="36" width="8" height="8"/><rect x="33" y="36" width="8" height="8"/><rect x="46" y="36" width="8" height="8"/><rect x="31" y="52" width="12" height="14"/></g><path d="M37 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#ffd34d"/></svg>',
+ spy:'<svg viewBox="0 0 74 74"><path d="M10 34h54l-8-20H18z" fill="#fff"/><rect x="6" y="32" width="62" height="5" rx="2.5" fill="#fff"/><circle cx="25" cy="48" r="9" fill="none" stroke="#fff" stroke-width="4"/><circle cx="49" cy="48" r="9" fill="none" stroke="#fff" stroke-width="4"/><path d="M34 48h6" stroke="#fff" stroke-width="4"/></svg>',
+ town:'<svg viewBox="0 0 74 74"><rect x="0" y="58" width="74" height="16" fill="#3fbf5f"/><rect x="6" y="30" width="20" height="28" fill="#fff"/><path d="M2 32l14-12 14 12z" fill="#fff"/><rect x="30" y="14" width="18" height="44" fill="#fffc"/><rect x="52" y="26" width="18" height="32" fill="#fff"/><rect x="56" y="32" width="10" height="6" fill="#ffd34d"/></svg>',
+ desk:'<svg viewBox="0 0 74 74"><rect x="6" y="40" width="62" height="24" rx="4" fill="#fff"/><rect x="10" y="34" width="54" height="8" rx="3" fill="#fffc"/><circle cx="37" cy="18" r="10" fill="#fff"/><circle cx="56" cy="26" r="6" fill="#ffd34d"/></svg>',
+ plan:'<svg viewBox="0 0 74 74"><rect x="14" y="8" width="46" height="58" rx="6" fill="#fff"/><g stroke="#c25e00" stroke-width="4" stroke-linecap="round"><path d="M22 24h30M22 36h30M22 48h18"/></g></svg>',
+ flight:'<svg viewBox="0 0 74 74"><path d="M8 40l14-2 12-20h8l-7 20 14-2 8-8h5l-4 11 4 11h-5l-8-8-14-2 7 20h-8L22 48 8 46z" fill="#fff"/></svg>',
+ hotel:'<svg viewBox="0 0 74 74"><path d="M10 50a27 27 0 0154 0z" fill="#fff"/><rect x="6" y="50" width="62" height="6" rx="3" fill="#fff"/><circle cx="37" cy="20" r="4" fill="#fff"/></svg>'
+};
+const NEW=[['town','Town Life','Secret jobs! One of you is a hidden Burglar pretending to be someone else. Can the Cop catch them?','2–6 phones','#2a8bf2'],['desk','Front Desk Showdown','One phone is the customer with a secret card, one is the desk worker. Live, scored, swap roles!','2 phones','#7a3fd1'],['mystery','Mystery Customer','Act out a secret customer card. Can the agent guess every wish?','2 players','#d6402a'],['rush','Restaurant Rush','Waiter, chef and cashier on different phones. Beat the clock!','1–4 devices','#d97a00'],['pitch','Pitch Battle','3 random cards. 2 minutes. Invent a business and win the investors.','2–4 players','#0b7d70'],['stocks','Stock Market Night','Crazy news moves the prices. Buy low, sell high, get richest.','2–4 players','#1f4fd1'],['tycoon','Hotel Tycoon','Run rival hotels for 7 days. Surprise events every morning.','2–4 players','#0f5c4a'],['spy','Undercover Spy','Everyone knows the place except the spy. Find them!','3–8 players','#2b2f3a']];
+const OLD=[['plan','Budget Planner Challenge','Party, trip, house or business — same budget, best plan wins.','2–4 players','#c25e00','https://claude.ai/artifact/A7GBQ2frQZy1i1sT7tNDBz'],['flight','Flight Booking Desk','Book real Dubai flights for your customer.','2 players','#0a5bd6','https://claude.ai/artifact/5AVTH8QWBVNQkNFRrNi8NT'],['hotel','Hotel & Restaurant Desk','Check guests in and take restaurant orders.','2 players','#0f5c4a','https://claude.ai/artifact/VTBngKLTDKpKiw9VYn6MU2']];
+$('shelfNew').innerHTML=NEW.map(([k,n,d,p,c])=>`<button class="box" style="--c:${c}" data-go="${k}"><em>${p}</em>${IC[k]}<b>${n}</b><span>${d}</span></button>`).join('');
+$('shelfOld').innerHTML=OLD.map(([k,n,d,p,c,u])=>`<a class="box" style="--c:${c}" href="${u}" target="_blank" rel="noopener"><em>${p}</em>${IC[k]}<b>${n}</b><span>${d} Opens in a new tab.</span></a>`).join('');
+const GAMES=NEW.map(x=>x[0]);
+function route(){const h=location.hash.slice(1);const g=GAMES.includes(h)?h:'';$('home').hidden=!!g;GAMES.forEach(k=>$('g-'+k).hidden=k!==g);window.scrollTo(0,0);if(g==='rush')rushOpen();if(g==='desk')deskOpen();if(g==='town')townOpen()}
+window.addEventListener('hashchange',route);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)location.hash=b.dataset.go;if(e.target.closest('[data-home]'))location.hash='home'});
+
+/* ---------- MYSTERY CUSTOMER ---------- */
+const PERS=['Grumpy and in a terrible mood','Super polite, says "please" every sentence','In a HUGE hurry — keeps checking the time','A confused tourist who mixes things up','A famous celebrity who wants VIP everything','Very nervous and asks lots of questions','Talks way too much about their cat','Whispers everything like a secret agent','Over-excited — first time ever doing this','Tries to haggle the price down every time'];
+const DESK={
+ flight:{n:'Flight',f:{Destination:['London','Paris','Tokyo','New York','Bali','Maldives','Istanbul','Cairo','Sydney','Bangkok'],Class:['Economy','Premium Economy','Business','First'],Seat:['Window','Aisle','Middle (next to friend)'],Meal:['Standard','Vegetarian','Vegan','Halal','Nut allergy','Gluten-free','Kids meal'],Bags:['No bags','1 bag','2 bags','3 bags'],Extra:['Wheelchair help','Pet in cabin','Birthday cake','Lounge access','Nothing extra'],'Trip length':['Weekend','1 week','2 weeks','One way, not coming back']}},
+ hotel:{n:'Hotel',f:{Room:['Standard','Deluxe sea view','Family suite','Royal suite'],Nights:['1 night','2 nights','3 nights','1 week'],Meals:['Room only','Breakfast','Half board','All inclusive'],Guests:['Just me','2 adults','2 adults + 2 kids','5 friends'],Floor:['Low floor','High floor','Don\'t care'],Extra:['Late check-out','Airport pick-up','Spa massage','Extra bed','Birthday decorations','Nothing extra'],Allergy:['None','Feather pillows','Nuts','Dust']}},
+ resto:{n:'Restaurant',f:{Table:['Window table','Quiet corner','Outside','Big table for 6'],Starter:['Hummus','Chicken wings','Tomato soup','Garlic prawns','No starter'],Main:['Burger','Grilled salmon','Shawarma plate','Pizza','Wagyu steak','Pad thai'],Cooking:['Rare','Medium','Well done','Not a steak'],Drink:['Orange juice','Mint lemonade','Milkshake','Water','Karak tea'],Dessert:['Lava cake','Kunafa','Ice cream','No dessert'],Allergy:['None','Nuts','Dairy','Gluten','Seafood']}}
+};
+let M={desk:'flight',card:null,score:{'Player 1':0,'Player 2':0}};
+function mDesk(){$('mDesk').innerHTML=Object.entries(DESK).map(([k,d])=>`<button class="chip" data-mdesk="${k}" aria-pressed="${M.desk===k}">${d.n}</button>`).join('')}
+function mNew(){
+  const d=DESK[M.desk],keys=shuffle(Object.keys(d.f)).slice(0,5),w={};keys.forEach(k=>w[k]=pick(d.f[k]));
+  M.card={pers:pick(PERS),w,name:pick(['Mr. Pickles','Lady Sparkle','Captain Noodle','Dr. Waffles','Ms. Thunder','Sir Biscuit','Agent Mango','Professor Zoom']),budget:pick(['tiny','normal','unlimited'])};
+  $('mCard').innerHTML=`<span class="k">YOUR SECRET CUSTOMER</span><div class="big">${esc(M.card.name)}</div><div><b>Personality:</b> ${esc(M.card.pers)}</div><div><b>Budget:</b> ${esc(M.card.budget)}</div><div><b>You want:</b><ul style="margin:6px 0 0;padding-left:1.2em">${keys.map(k=>`<li>${esc(k)}: <b>${esc(w[k])}</b></li>`).join('')}</ul></div><div style="font-size:14px;opacity:.9">Only tell the agent something if they ask about it!</div>`;
+  $('mSheet').innerHTML=Object.entries(d.f).map(([k,o])=>`<label class="f">${esc(k)}<select data-mq="${esc(k)}"><option value="">— not asked —</option>${o.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`).join('');
+  $('mPlay').hidden=false;$('mResult').hidden=true;
+}
+function mReveal(){
+  const w=M.card.w;let pts=0,html='';
+  for(const [k,v] of Object.entries(w)){const g=document.querySelector(`[data-mq="${CSS.escape(k)}"]`).value,ok=g===v;if(ok)pts++;html+=`<div class="li"><span>${esc(k)}: <b>${esc(v)}</b></span><span class="${ok?'good':'badc'}">${ok?'✓ +1':'✗ guessed '+esc(g||'nothing')}</span></div>`}
+  const extra=[...document.querySelectorAll('[data-mq]')].filter(s=>s.value&&!(s.dataset.mq in w)).length;
+  $('mResult').innerHTML=`<h3>${pts} / ${Object.keys(w).length} wishes right${extra?` · ${extra} guessed that weren't asked for`:''}</h3><div class="list">${html}</div><p class="hint">Customer: did the agent handle "${esc(M.card.pers)}" well? If yes, give them +2.</p><div class="row" style="margin-top:8px">${Object.keys(M.score).map(n=>`<button data-maddp="${esc(n)}" data-pts="${pts}">+${pts} to ${esc(n)}</button><button data-maddp="${esc(n)}" data-pts="2">+2 to ${esc(n)}</button>`).join('')}</div>`;
+  $('mResult').hidden=false;
+}
+function mScore(){$('mScore').innerHTML=Object.entries(M.score).map(([n,s])=>`<div class="li" style="gap:8px"><input data-mname="${esc(n)}" value="${esc(n)}" aria-label="Player name" style="max-width:160px"><b class="num" style="font-size:22px">${s}</b></div>`).join('')}
+mDesk();mScore();hold($('mPeek'),$('mCard'));
+document.addEventListener('click',e=>{let el;
+  if(el=e.target.closest('[data-mdesk]')){M.desk=el.dataset.mdesk;mDesk();$('mPlay').hidden=true}
+  if(e.target.id==='mNew')mNew();
+  if(e.target.id==='mReveal')mReveal();
+  if(el=e.target.closest('[data-maddp]')){M.score[el.dataset.maddp]+=+el.dataset.pts;el.disabled=true;mScore()}
+});
+document.addEventListener('change',e=>{const n=e.target.dataset.mname;if(n!=null){const v=e.target.value.trim()||n;if(v!==n&&!(v in M.score)){const s=M.score[n];delete M.score[n];M.score[v]=s;mScore()}}});
+
+/* ---------- RESTAURANT RUSH ---------- */
+const DISH=[
+ ['Beef Burger',45,['Bun','Beef patty','Cheese','Lettuce','Sauce']],
+ ['Margherita Pizza',40,['Dough','Tomato sauce','Cheese','Basil']],
+ ['Chicken Shawarma',30,['Bread','Chicken','Garlic sauce','Pickles']],
+ ['Pad Thai',40,['Noodles','Egg','Tofu','Peanuts','Lime']],
+ ['Grilled Salmon',70,['Salmon','Butter','Lemon','Greens']],
+ ['Caesar Salad',35,['Lettuce','Chicken','Croutons','Cheese','Dressing']],
+ ['Pancake Stack',25,['Pancakes','Butter','Syrup','Berries']],
+ ['Fish Tacos',45,['Tortilla','Fish','Slaw','Lime','Sauce']]
+];
+const ALLER={Cheese:'dairy',Butter:'dairy',Peanuts:'nuts',Egg:'egg',Croutons:'gluten',Bun:'gluten'};
+const ALIST=['dairy','nuts','egg','gluten'];
+const SAY=['Hi! Table {t}. Can I get the {d}, please?','Table {t} here — I\'ll have the {d}!','Ummm… table {t}… the {d}? Yes, the {d}.','Quick quick! Table {t}, one {d}!','Good evening. Table {t}. The {d}, if you would.'];
+const tab='d'+Math.random().toString(36).slice(2,9);
+const GAME_MS=180000,READY_MS=5000,MAXQ=12;
+/* Live play runs on the room: the device that presses Start is the host and keeps the whole game in its
+   presence; other devices send their actions in their own presence; the host applies them and publishes. */
+let RZ={room:null,me:null,isHost:false,off:0,state:{on:false},orders:{},sc:{st:0,sv:0,wr:0,lf:0},applied:{},acts:[],seq:0,peers:[],
+  mine:new Set(JSON.parse((()=>{try{return localStorage.getItem('rz-st')||'["w","c","k"]'}catch(e){return '["w","c","k"]'}})())),wsel:{},csel:{},ks:{},opened:false,live:false,others:0};
+const nowH=()=>RZ.isHost?Date.now():Date.now()+RZ.off;
+const STN=[['w','Waiter'],['c','Chef'],['k','Cashier']];
+function rzSt(){$('rzSt').innerHTML=STN.map(([k,n])=>`<button class="chip" data-rzs="${k}" aria-pressed="${RZ.mine.has(k)}">${n}</button>`).join('');$('pW').hidden=!RZ.mine.has('w');$('pC').hidden=!RZ.mine.has('c');$('pK').hidden=!RZ.mine.has('k')}
+function modeText(){
+  $('rzDiag').textContent=`diagnostics: room ${RZ.room?'yes':'no'} · connected ${RZ.room&&RZ.room.connected?RZ.room.connected():'-'} · host ${RZ.isHost?'me':(RZ.state.host?'other':'none')} · game ${RZ.state.game||'-'} · orders ${Object.keys(RZ.orders).length} · acts ${RZ.acts.length} · devices heard ${RZ.others}${RZ.err?' · '+RZ.err:''}`;
+  if(!RZ.room){$('rzMode').textContent='No live connection on this device. Claude only links phones for people invited by email — opening the public link is not enough. Ask the host to add your email in Share (as Editor), then open the page again from that invite. Until then you can play solo here with all three stations.';return}
+  if(!RZ.live){$('rzMode').textContent='Connecting to the live kitchen…';return}
+  $('rzMode').textContent=`Live kitchen connected ✓ ${RZ.others?RZ.others+' other device'+(RZ.others>1?'s':'')+' here':'No other devices yet'} · ${RZ.isHost?'this device is running the kitchen — keep it open!':RZ.state.game?'following the host':'waiting for someone to press Start'}`;
+}
+/* ---- host side ---- */
+function compact(){return Object.values(RZ.orders).filter(o=>['wait','kitchen','ready'].includes(o.stage)).map(o=>({id:o.id,t0:o.t0,tb:o.table,d:o.dish,al:o.al,s:o.stage,sy:o.sy,wd:o.wDish,wa:o.wAl,wo:o.wOk?1:0,co:o.cOk?1:0}))}
+let lastPub=0,pubT=null;
+function publish(){
+  rzRender();if(!RZ.isHost||!RZ.room)return;
+  const go=()=>{lastPub=Date.now();pubT=null;const S=RZ.state;
+    RZ.room.emit('state',{g:S.game,on:S.on?1:0,sa:S.startAt,ea:S.endsAt,hn:Date.now(),o:compact(),sc:RZ.sc,ak:RZ.applied}).catch(e=>{RZ.err='state:'+(e&&e.code);modeText()})};
+  if(Date.now()-lastPub>150)go();else if(!pubT)pubT=setTimeout(go,160);
+}
+function applyAct(a){
+  const o=RZ.orders[a.id];
+  if(a.t==='stop'){if(RZ.state.on){RZ.state={...RZ.state,on:false,endsAt:Date.now()}}return}
+  if(!o||!RZ.state.on||Date.now()<RZ.state.startAt)return;
+  if(a.t==='w'&&o.stage==='wait'){o.stage='kitchen';o.wDish=+a.d;o.wAl=a.a||'none';o.wOk=o.wDish===o.dish&&o.wAl===(o.al||'none')}
+  else if(a.t==='c'&&o.stage==='kitchen'){o.stage='ready';o.cOk=!!a.ok}
+  else if(a.t==='k'&&o.stage==='ready'){o.stage='served';const ok=o.wOk&&o.cOk&&a.ok;RZ.sc.sv++;if(ok)RZ.sc.st+=3;else{RZ.sc.st+=1;RZ.sc.wr++}delete RZ.orders[a.id]}
+}
+function hostStart(){
+  const now=Date.now();RZ.isHost=true;RZ.off=0;RZ.orders={};RZ.sc={st:0,sv:0,wr:0,lf:0};RZ.applied={};RZ.acts=[];RZ.wsel={};RZ.csel={};RZ.ks={};lastSpawn=0;
+  RZ.state={on:true,game:now,startAt:now+READY_MS,endsAt:now+READY_MS+GAME_MS};$('rzMsg').textContent='';publish();modeText();
+}
+let lastSpawn=0;
+setInterval(()=>{
+  if(!RZ.isHost||!RZ.state.game)return;const now=Date.now(),S=RZ.state;
+  if(!S.on){if(now-S.endsAt<60000)publish();return}
+  if(now>=S.endsAt){RZ.state={...S,on:false};publish();return}
+  if(now>=S.startAt){
+    const el=(now-S.startAt)/1000,gap=el<60?13000:el<120?9000:6500;
+    const active=Object.values(RZ.orders).length;
+    if((!lastSpawn||now-lastSpawn>gap)&&active<MAXQ){lastSpawn=now;const di=Math.floor(Math.random()*DISH.length),al=Math.random()<.4?pick(ALIST):'';const id='o'+(now%1e7).toString(36)+Math.random().toString(36).slice(2,4);
+      RZ.orders[id]={id,game:S.game,t0:now,table:1+Math.floor(Math.random()*12),dish:di,al,stage:'wait',sy:Math.floor(Math.random()*SAY.length)}}
+    for(const o of Object.values(RZ.orders))if(o.stage==='wait'&&now-o.t0>45000){delete RZ.orders[o.id];RZ.sc.lf++;RZ.sc.st-=1}
+  }
+  publish();
+},1000);
+/* ---- everyone ---- */
+const seen={};
+function heard(m){if(!m.sameTab){seen[m.peer]=Date.now()}RZ.others=Object.values(seen).filter(t=>Date.now()-t<7000).length}
+function onState(m){
+  heard(m);if(m.sameTab)return;const r=m.data||{};if(typeof r.g!=='number')return;
+  if(RZ.isHost){if(r.g>RZ.state.game)RZ.isHost=false;else return}
+  if(RZ.state.game&&r.g<RZ.state.game)return;
+  RZ.off=r.hn-Date.now();RZ.state={on:!!r.on,game:r.g,startAt:r.sa,endsAt:r.ea,host:m.peer};
+  const o={};for(const x of (Array.isArray(r.o)?r.o:[])){if(!x||typeof x.id!=='string')continue;o[x.id]={id:x.id,game:r.g,t0:+x.t0,table:+x.tb,dish:+x.d,al:typeof x.al==='string'?x.al:'',stage:x.s,sy:+x.sy||0,wDish:x.wd,wAl:x.wa,wOk:!!x.wo,cOk:!!x.co}}
+  RZ.orders=o;if(r.sc&&typeof r.sc==='object')RZ.sc={st:+r.sc.st||0,sv:+r.sc.sv||0,wr:+r.sc.wr||0,lf:+r.sc.lf||0};
+  const ack=r.ak?+r.ak[tab]||0:0;RZ.acts=RZ.acts.filter(a=>a.n>ack&&a.g===r.g);
+  for(const id in RZ.wsel)if(!o[id]||o[id].stage!=='wait')delete RZ.wsel[id];
+  modeText();rzRender();
+}
+function onAct(m){
+  heard(m);if(m.sameTab||!RZ.isHost)return;const a=m.data||{};
+  if(typeof a.n!=='number'||typeof a.id!=='string'||a.g!==RZ.state.game)return;
+  if(a.n<=(RZ.applied[a.id]||0)){publish();return}
+  applyAct(a.a||{});RZ.applied[a.id]=a.n;publish();
+}
+function sendAct(x){RZ.room.emit('act',x).catch(e=>{if(e&&e.code==='not_permitted'){$('rzMsg').textContent='This device isn\'t allowed to play yet: the host must invite this account in Share (as Contributor or Editor), then reload.'}RZ.err='act:'+(e&&e.code);modeText()})}
+setInterval(()=>{if(RZ.room&&!RZ.isHost)for(const x of RZ.acts)sendAct(x)},1500);
+setInterval(()=>{if(RZ.room)RZ.room.emit('ping',{}).catch(()=>{})},3000);
+function act(a){
+  if(RZ.isHost||!RZ.room){applyAct(a);publish();return}
+  RZ.seq++;const x={a,n:RZ.seq,g:RZ.state.game,id:tab};RZ.acts=[...RZ.acts,x].slice(-20);sendAct(x);
+}
+async function rushOpen(){
+  rzSt();if(RZ.opened){rzRender();return}RZ.opened=true;
+  $('rzMode').textContent='Connecting to the live kitchen…';
+  let room=null;try{room=await claude.use('room')}catch(e){}
+  if(room){RZ.room=room;
+    room.on('state',onState,e=>{RZ.err='state-listen:'+(e&&e.code);modeText()});
+    room.on('act',onAct,()=>{});
+    room.on('ping',m=>{heard(m);modeText()},()=>{});
+    room.onConnection(c=>{RZ.live=c;modeText()},e=>{RZ.err='conn:'+(e&&e.code);RZ.live=false;modeText()});
+    room.emit('ping',{}).catch(()=>{});
+  }
+  modeText();rzRender();
+}
+function rzList(){return Object.values(RZ.orders).filter(o=>o.game===RZ.state.game).sort((a,b)=>a.t0-b.t0)}
+function rzLive(){const S=RZ.state,n=nowH();return !!(S.on&&S.startAt&&n>=S.startAt&&n<S.endsAt)}
+function clock(){
+  const S=RZ.state,n=nowH();let txt='3:00',ov='';
+  if(S.on&&S.startAt&&n<S.startAt){const c=Math.ceil((S.startAt-n)/1000);ov=c>3?'Get ready…':String(c)}
+  else if(S.on){const r=Math.max(0,Math.ceil((S.endsAt-n)/1000));txt=mmss(r);if(n-S.startAt<1200)ov='GO!'}
+  else if(S.game)txt='0:00';
+  $('rzT').textContent=txt;const g=$('rzGo');g.hidden=!ov;g.textContent=ov;
+}
+const COINS=[50,20,10,5,2,1,.5];
+const r2=x=>Math.round(x*100)/100;
+const money2=x=>Number.isInteger(x)?String(x):x.toFixed(2);
+function noteFor(o){const t=r2(DISH[o.wDish][1]*1.1);const opts=[50,100,200].filter(n=>n>=t);let h=0;for(const c of o.id)h=(h*31+c.charCodeAt(0))>>>0;return opts[Math.min(opts.length-1,h%2)]}
+function ks(id){return RZ.ks[id]=RZ.ks[id]||{dish:null,svc:false,given:[],miss:0}}
+function tillHTML(o){
+  const k=ks(o.id),note=noteFor(o);
+  const rung=k.dish==null?0:r2(DISH[k.dish][1]*(k.svc?1.1:1)),change=k.dish==null?0:r2(note-rung),given=r2(k.given.reduce((a,b)=>a+b,0));
+  return `<div class="till">
+   <div class="hint" style="margin:0">1 · Ring up the dish</div>
+   <div class="chips">${DISH.map((d,i)=>`<button class="chip" style="min-height:36px;font-size:14px" data-kd="${o.id}:${i}" aria-pressed="${k.dish===i}">${esc(d[0])}</button>`).join('')}</div>
+   <div class="row"><span class="hint" style="margin:0">2 ·</span><button class="chip" data-ksvc="${o.id}" aria-pressed="${k.svc}">+10% service</button></div>
+   <div class="screen"><span>Till total</span><b class="num">${money2(rung)}</b></div>
+   <div class="bubble">Customer pays with a <b>${note}</b> note.</div>
+   <div class="screen"><span>Change due</span><b class="num">${money2(change)}</b></div>
+   <div class="hint" style="margin:0">3 · Tap notes and coins to give the change</div>
+   <div class="ings">${COINS.map(c=>`<button data-kc="${o.id}:${c}">${money2(c)}</button>`).join('')}<button data-kundo="${o.id}">Undo</button></div>
+   <div class="screen ${given>change&&k.dish!=null?'over':''}"><span>Given so far</span><b class="num">${money2(given)}</b></div>
+   <button class="go" data-kserve="${o.id}">Hand over & serve</button>${k.miss?`<span class="hint badc" style="margin:0">Tries wrong: ${k.miss}</span>`:''}</div>`;
+}
+let drawKey='';
+function rzRender(){
+  const S=RZ.state,now=nowH(),sc=RZ.sc,live=rzLive(),list=live?rzList():[];
+  $('rzStars').textContent=sc.st;$('rzServed').textContent=sc.sv;$('rzWrong').textContent=sc.wr;$('rzLeft').textContent=sc.lf;
+  clock();
+  const running=S.on&&now<S.endsAt;
+  $('rzStart').disabled=running;$('rzStop').disabled=!running;
+  if(!running&&S.game){$('rzMsg').textContent=`Game over! ${sc.st} stars — ${sc.st>=20?'5-star restaurant! 🌟':sc.st>=10?'Not bad, chef!':'The critics were not impressed…'}`}
+  else if(running&&$('rzMsg').textContent.startsWith('Game over'))$('rzMsg').textContent='';
+  /* only rebuild the station lists when something in them changed, so taps are never lost */
+  const key=JSON.stringify([live,S.game,list.map(o=>[o.id,o.stage,o.wDish,o.wAl,Math.floor(Math.max(0,100-(now-o.t0)/450)/5)]),RZ.wsel,RZ.csel,RZ.ks,!running&&!!S.game]);
+  if(key===drawKey)return;drawKey=key;
+  const idle=live?'':`<p class="hint">${S.on&&now<S.startAt?'Get ready…':S.game?'Game over — press Start for a new rush.':'Waiting for someone to press Start.'}</p>`;
+  const pat=o=>Math.max(0,100-(now-o.t0)/450);
+  $('rzW').innerHTML=list.filter(o=>o.stage==='wait').map(o=>{const s=RZ.wsel[o.id]||{};const p=pat(o);const say=SAY[o.sy%SAY.length].replaceAll('{t}',o.table).replaceAll('{d}',DISH[o.dish][0]);return `<div class="order${p<35?' urgent':''}"><div class="bubble">${esc(say)}${o.al?` <span class="badc">I'm allergic to ${esc(o.al)}!</span>`:''}</div><div class="pat"><i style="width:${p}%"></i></div>
+   <div class="chips">${DISH.map((d,i)=>`<button class="chip" style="min-height:36px;font-size:14px" data-wd="${o.id}:${i}" aria-pressed="${s.d===i}">${esc(d[0])}</button>`).join('')}</div>
+   <div class="chips"><span class="hint" style="margin:0">Allergy note:</span>${['none',...ALIST].map(a=>`<button class="chip" style="min-height:36px;font-size:14px" data-wa="${o.id}:${a}" aria-pressed="${(s.a||'none')===a}">${a==='none'?'none':'no '+a}</button>`).join('')}</div>
+   <button class="go" data-wsend="${o.id}" ${s.d==null||s.sent?'disabled':''}>${s.sent?'Sending…':'Send to kitchen'}</button></div>`}).join('')||idle||'<p class="hint">No customers waiting.</p>';
+  $('rzC').innerHTML=list.filter(o=>o.stage==='kitchen').map(o=>{const d=DISH[o.wDish]||DISH[0],done=RZ.csel[o.id]||[];return `<div class="order"><b>Table ${o.table} · ${esc(d[0])}</b>${o.wAl&&o.wAl!=='none'?`<span class="badc" style="font-weight:700">⚠ NO ${esc(String(o.wAl).toUpperCase())}</span>`:''}<span class="hint" style="margin:0">Recipe: ${d[2].map(esc).join(' → ')}</span>
+   <div class="ings">${[...d[2]].sort().map(g=>`<button data-ci="${o.id}:${esc(g)}" class="${done.includes(g)?'done':''}">${esc(g)}</button>`).join('')}</div><div class="row"><button class="go" data-cdone="${o.id}">Plate up!</button><button data-creset="${o.id}">Start again</button></div></div>`}).join('')||idle||'<p class="hint">No tickets yet.</p>';
+  $('rzK').innerHTML=list.filter(o=>o.stage==='ready').map(o=>{const d=DISH[o.wDish]||DISH[0];return `<div class="order"><b>Table ${o.table}: ${esc(d[0])}</b>${tillHTML(o)}</div>`}).join('')||idle||'<p class="hint">Nothing ready to serve.</p>';
+}
+let wasLive=false;
+setInterval(()=>{if(!RZ.opened)return;if(Math.random()<.25)modeText();clock();const l=rzLive();if(l!==wasLive){wasLive=l;rzRender()}},250);
+setInterval(()=>{if(RZ.opened&&RZ.state.on&&document.querySelector('#g-rush:not([hidden])'))rzRender()},1000);
+document.addEventListener('click',e=>{let el;const t=e.target;
+  if(el=t.closest('[data-rzs]')){const k=el.dataset.rzs;RZ.mine.has(k)?RZ.mine.delete(k):RZ.mine.add(k);try{localStorage.setItem('rz-st',JSON.stringify([...RZ.mine]))}catch(x){}rzSt();return}
+  if(t.id==='rzStart'){hostStart();return}
+  if(t.id==='rzStop'){act({t:'stop'});return}
+  if(!t.closest('#g-rush .order'))return;
+  if(!rzLive())return;
+  if(el=t.closest('[data-wd]')){const [id,i]=el.dataset.wd.split(':');RZ.wsel[id]={...RZ.wsel[id],d:+i};rzRender();return}
+  if(el=t.closest('[data-wa]')){const [id,a]=el.dataset.wa.split(':');RZ.wsel[id]={...RZ.wsel[id],a};rzRender();return}
+  if(el=t.closest('[data-wsend]')){const id=el.dataset.wsend,s=RZ.wsel[id]||{};if(s.d==null)return;RZ.wsel[id]={...s,sent:1};act({t:'w',id,d:s.d,a:s.a||'none'});rzRender();return}
+  if(el=t.closest('[data-ci]')){const i=el.dataset.ci.indexOf(':'),id=el.dataset.ci.slice(0,i),g=el.dataset.ci.slice(i+1);const c=RZ.csel[id]||[];if(!c.includes(g))RZ.csel[id]=[...c,g];rzRender();return}
+  if(el=t.closest('[data-creset]')){RZ.csel[el.dataset.creset]=[];rzRender();return}
+  if(el=t.closest('[data-cdone]')){const id=el.dataset.cdone,o=RZ.orders[id],d=DISH[o.wDish];const want=d[2].filter(g=>!(o.wAl&&ALLER[g]===o.wAl));const got=RZ.csel[id]||[];
+    const ok=got.length===want.length&&got.every((g,i)=>g===want[i]);act({t:'c',id,ok});delete RZ.csel[id];$('rzMsg').textContent=ok?'Perfect plate! 👨‍🍳':'Hmm, that plate wasn\'t quite right…';rzRender();return}
+  if(el=t.closest('[data-kd]')){const [id,i]=el.dataset.kd.split(':');ks(id).dish=+i;rzRender();return}
+  if(el=t.closest('[data-ksvc]')){const k=ks(el.dataset.ksvc);k.svc=!k.svc;rzRender();return}
+  if(el=t.closest('[data-kc]')){const i=el.dataset.kc.indexOf(':'),id=el.dataset.kc.slice(0,i);ks(id).given.push(+el.dataset.kc.slice(i+1));rzRender();return}
+  if(el=t.closest('[data-kundo]')){ks(el.dataset.kundo).given.pop();rzRender();return}
+  if(el=t.closest('[data-kserve]')){const id=el.dataset.kserve,o=RZ.orders[id],k=ks(id),note=noteFor(o),right=r2(note-r2(DISH[o.wDish][1]*1.1)),given=r2(k.given.reduce((a,b)=>a+b,0));
+    const err=k.dish!==o.wDish?'Wrong dish rung up!':!k.svc?'You forgot the 10% service!':given!==right?`Wrong change — you gave ${money2(given)}, it should be ${money2(right)}.`:'';
+    if(err){RZ.ks[id]={dish:null,svc:false,given:[],miss:k.miss+1};$('rzMsg').textContent=err+' Try again.';rzRender();return}
+    act({t:'k',id,ok:k.miss===0});delete RZ.ks[id];$('rzMsg').textContent='Served! 💳';rzRender();return}
+});
+
+/* ---------- PITCH BATTLE ---------- */
+const PC={what:['Pizza','Robot','Shoes','Backpack','Ice cream','Phone case','Water bottle','Drone','Pillow','Sunglasses','Skateboard','Lunchbox','Umbrella','Toothbrush','Hoodie'],twist:['that glows in the dark','that talks','that is invisible','that floats','that changes colour','that is solar powered','that smells like cookies','that folds into a cube','that plays music','that never gets dirty','that is edible','with a built-in fan'],who:['for grandmas','for dogs','for astronauts','for gamers','for babies','for footballers','for teachers','for people in Dubai summer','for sleepy people','for pirates','for chefs','for superheroes']};
+let P={n:3,names:['Player 1','Player 2','Player 3','Player 4'],cards:[],cur:0};
+function pNames(){P.n=+$('pN').value;$('pNames').innerHTML=Array.from({length:P.n},(_,i)=>`<label class="f">Player ${i+1}<input data-pn="${i}" value="${esc(P.names[i])}"></label>`).join('')}
+function pShow(){const c=P.cards[P.cur];$('pWho').textContent=`${P.names[P.cur]}'s turn to pitch`;$('pCards').innerHTML=`<span class="k">YOUR 3 CARDS</span><div class="big">${esc(c.what)}</div><div style="font-size:22px;font-weight:700">${esc(c.twist)}</div><div style="font-size:22px;font-weight:700">${esc(c.who)}</div>`;$('pT').textContent='2:00';clearInterval($('pT')._i);$('pNext').textContent=P.cur<P.n-1?'Next pitcher':'Everyone has pitched — invest!'}
+$('pN').addEventListener('change',pNames);pNames();
+document.addEventListener('input',e=>{const i=e.target.dataset.pn;if(i!=null)P.names[+i]=e.target.value||'Player '+(+i+1)});
+document.addEventListener('click',e=>{const t=e.target;
+  if(t.id==='pDeal'){P.cards=Array.from({length:P.n},()=>({what:pick(PC.what),twist:pick(PC.twist),who:pick(PC.who)}));P.cur=0;$('pPlay').hidden=false;$('pInvest').hidden=true;$('pRes').hidden=true;pShow()}
+  if(t.id==='pGo')countdown($('pT'),120,()=>{$('pT').textContent='Time!'});
+  if(t.id==='pNext'){if(P.cur<P.n-1){P.cur++;pShow()}else{$('pPlay').hidden=true;$('pInvest').hidden=false;
+    $('pInv').innerHTML=Array.from({length:P.n},(_,i)=>`<div class="panel" style="margin:8px 0"><b>${esc(P.names[i])} invests:</b><div class="g2" style="margin-top:6px">${Array.from({length:P.n},(_,j)=>j===i?'':`<label class="f">in ${esc(P.names[j])}'s ${esc(P.cards[j].what)}<input type="number" min="0" max="10000" step="500" value="0" data-inv="${i}:${j}"></label>`).join('')}</div><span class="hint" data-left="${i}">10,000 left</span></div>`).join('')}}
+  if(t.id==='pTally'){const got=Array(P.n).fill(0),spent=Array(P.n).fill(0);document.querySelectorAll('[data-inv]').forEach(x=>{const [i,j]=x.dataset.inv.split(':').map(Number);const v=Math.max(0,+x.value||0);spent[i]+=v;got[j]+=v});
+    const over=spent.findIndex(s=>s>10000);if(over>=0){$('pRes').hidden=false;$('pRes').innerHTML=`<b class="badc">${esc(P.names[over])} spent more than 10,000!</b>`;return}
+    const order=got.map((g,i)=>[g,i]).sort((a,b)=>b[0]-a[0]);$('pRes').hidden=false;$('pRes').innerHTML=`<h3>🏆 ${esc(P.names[order[0][1]])} wins!</h3><div class="list">${order.map(([g,i])=>`<div class="li"><span>${esc(P.names[i])} — ${esc(P.cards[i].what)} ${esc(P.cards[i].twist)} ${esc(P.cards[i].who)}</span><b class="num">${fmt(g)} coins</b></div>`).join('')}</div>`}
+});
+document.addEventListener('input',e=>{const v=e.target.dataset.inv;if(!v)return;const i=v.split(':')[0];let s=0;document.querySelectorAll(`[data-inv^="${i}:"]`).forEach(x=>s+=Math.max(0,+x.value||0));const el=document.querySelector(`[data-left="${i}"]`);el.textContent=`${fmt(10000-s)} left`;el.className=s>10000?'hint badc':'hint'});
+
+/* ---------- STOCK MARKET ---------- */
+const CO=[['Rocket Pizza','food'],['CloudShoes','fashion'],['RoboPets','tech'],['Sunny Solar','energy'],['Blocky Games','tech'],['Desert Air','travel']];
+const NEWS=[['A new phone launches and everyone loves it!',{tech:.25}],['Huge sandstorm — flights cancelled!',{travel:-.3}],['Pizza named healthiest food by a (fake) study',{food:.35}],['Heatwave! Everyone wants solar panels',{energy:.3}],['A famous footballer wears CloudShoes',{fashion:.4}],['RoboPets robot dog bites a mailman',{tech:-.2}],['Holiday season — everyone travels!',{travel:.3,food:.1}],['Power cuts across the city',{energy:-.25,tech:-.1}],['New video game breaks records',{tech:.3}],['Shoe factory floods',{fashion:-.35}],['Cheese shortage!',{food:-.3}],['Big festival in town',{food:.2,travel:.2,fashion:.1}],['Quiet day. Nothing much happens.',{}],['Scientists invent better batteries',{energy:.25,tech:.1}]];
+let K=null;
+function sNew(){const n=+$('sN').value;K={n,round:1,turn:0,price:CO.map(()=>100),prev:CO.map(()=>100),p:Array.from({length:n},(_,i)=>({name:'Player '+(i+1),cash:10000,own:CO.map(()=>0)})),news:null};sNews();$('sPlay').hidden=false;sRender()}
+function sNews(){const [txt,eff]=pick(NEWS);K.prev=[...K.price];K.price=K.price.map((p,i)=>Math.max(5,Math.round(p*(1+(eff[CO[i][1]]||0)+(Math.random()-.5)*.16))));K.news=txt}
+function worth(p){return p.cash+p.own.reduce((a,q,i)=>a+q*K.price[i],0)}
+function sRender(){
+  const p=K.p[K.turn];
+  $('sNews').innerHTML=`<span class="k">ROUND ${K.round} OF 10 · BREAKING NEWS</span><div class="big">${esc(K.news)}</div>`;
+  $('sTurn').textContent=K.round>10?'Game over!':`${p.name}'s turn to trade`;
+  $('sTab').innerHTML=CO.map(([n],i)=>{const ch=(K.price[i]-K.prev[i])/K.prev[i]*100;return `<tr><td>${n}</td><td class="num">${K.price[i]}</td><td class="num ${ch>=0?'good':'badc'}">${ch>=0?'▲':'▼'} ${Math.abs(ch).toFixed(0)}%</td><td class="num">${p.own[i]}</td><td><div class="row" style="justify-content:flex-end;gap:6px;flex-wrap:nowrap"><button data-sb="${i}:-10">−10</button><button data-sb="${i}:-1">−1</button><button data-sb="${i}:1">+1</button><button data-sb="${i}:10">+10</button></div></td></tr>`}).join('');
+  $('sCash').textContent=`Cash: ${fmt(p.cash)} coins`;$('sDone').disabled=K.round>10;
+  $('sBoard').innerHTML=K.p.map(x=>[worth(x),x]).sort((a,b)=>b[0]-a[0]).map(([w,x],i)=>`<div class="li"><span>${i===0?'👑 ':''}<input data-sname="${K.p.indexOf(x)}" value="${esc(x.name)}" style="max-width:170px;display:inline-block" aria-label="Player name"></span><b class="num">${fmt(w)} coins</b></div>`).join('');
+}
+document.addEventListener('click',e=>{const t=e.target;let el;
+  if(t.id==='sNew')sNew();
+  if(el=t.closest('[data-sb]')){const [i,q]=el.dataset.sb.split(':').map(Number),p=K.p[K.turn];if(q>0){const can=Math.min(q,Math.floor(p.cash/K.price[i]));p.cash-=can*K.price[i];p.own[i]+=can}else{const s=Math.min(-q,p.own[i]);p.cash+=s*K.price[i];p.own[i]-=s}sRender()}
+  if(t.id==='sDone'){K.turn++;if(K.turn>=K.n){K.turn=0;K.round++;if(K.round<=10)sNews();else{K.news='Market closed! Richest player wins.'}}sRender()}
+});
+document.addEventListener('change',e=>{const i=e.target.dataset.sname;if(i!=null){K.p[+i].name=e.target.value||'Player';sRender()}});
+
+/* ---------- HOTEL TYCOON ---------- */
+const EV=[['Festival in town! Lots of guests.',{g:1.6}],['Heatwave — the AC breaks unless you have 3+ staff.',{heat:1}],['A famous influencer visits the fanciest hotel.',{fancy:1}],['Rainy week. Fewer tourists.',{g:.7}],['School holidays! Families everywhere.',{g:1.3,cheap:1}],['Food critic in town — staff matter today.',{critic:1}],['Normal day.',{}],['Big conference — business people want fancy rooms.',{fancy:1,g:1.2}]];
+let T=null;
+function tNew(){const n=+$('tN').value;T={n,day:1,turn:0,ev:pick(EV),h:Array.from({length:n},(_,i)=>({name:'Hotel '+(i+1),money:3000,stars:3,last:0,ch:null})),log:''};$('tPlay').hidden=false;tRender()}
+function tRender(){
+  $('tEvent').innerHTML=`<span class="k">DAY ${Math.min(T.day,7)} OF 7 · THIS MORNING</span><div class="big">${esc(T.day>7?'The week is over!':T.ev[0])}</div>`;
+  $('tTurn').textContent=T.day>7?'Final results':`${T.h[T.turn].name}: make your secret choices`;$('tLock').disabled=T.day>7;
+  $('tBoard').innerHTML=T.h.map((h,i)=>`<tr><td><input data-tname="${i}" value="${esc(h.name)}" style="max-width:170px" aria-label="Hotel name"></td><td class="num">${fmt(h.money)}</td><td class="num">${'★'.repeat(Math.round(h.stars))}${'☆'.repeat(5-Math.round(h.stars))}</td><td class="num">${h.last}</td></tr>`).join('');
+  $('tLog').innerHTML=T.log;
+}
+function tDay(){
+  const e=T.ev[1],total=Math.round(40*T.n/3*(e.g||1));
+  const att=T.h.map(h=>{let a=h.stars**2*(250/h.ch.price);if(e.cheap&&h.ch.price===150)a*=1.5;if(e.fancy&&h.ch.price===400)a*=1.8;return a});const sum=att.reduce((a,b)=>a+b,0);
+  let log=[];
+  T.h.forEach((h,i)=>{const g=Math.min(20,Math.round(total*att[i]/sum));const rev=g*h.ch.price,cost=600+h.ch.staff*100+h.ch.up;h.money+=rev-cost;h.last=g;
+    let ds=h.ch.up/1000;if(g>h.ch.staff*6)ds-=.4;else ds+=.15;if(e.heat&&h.ch.staff<3)ds-=.6;if(e.critic)ds+=h.ch.staff>=4?.5:-.3;h.stars=Math.max(1,Math.min(5,h.stars+ds));
+    log.push(`${esc(h.name)}: ${g} guests, earned ${fmt(rev)}, spent ${fmt(cost)}`)});
+  T.log='Yesterday: '+log.join(' · ');T.day++;T.ev=pick(EV);
+  if(T.day>7){const w=[...T.h].sort((a,b)=>b.money-a.money)[0];T.log+=`<br><b class="good" style="font-size:18px">🏆 ${esc(w.name)} wins with ${fmt(w.money)} coins!</b>`}
+}
+document.addEventListener('click',e=>{const t=e.target;
+  if(t.id==='tNew')tNew();
+  if(t.id==='tLock'){T.h[T.turn].ch={price:+$('tPrice').value,staff:+$('tStaff').value,up:+$('tUp').value};T.turn++;if(T.turn>=T.n){T.turn=0;tDay()}tRender()}
+});
+document.addEventListener('change',e=>{const i=e.target.dataset.tname;if(i!=null){T.h[+i].name=e.target.value||'Hotel';tRender()}});
+
+/* ---------- UNDERCOVER SPY ---------- */
+const PLACES=[['Beach','Swimming pool'],['Airport','Train station'],['School','Library'],['Hospital','Pharmacy'],['Cinema','Theatre'],['Supermarket','Mall'],['Zoo','Farm'],['Restaurant','Café'],['Space station','Submarine'],['Football stadium','Basketball court'],['Desert camp','Mountain cabin'],['Pirate ship','Cruise ship'],['Theme park','Water park'],['Gym','Yoga studio'],['Museum','Art gallery'],['Bakery','Pizza shop'],['Hotel','Apartment'],['Police station','Fire station'],['Ski slope','Ice rink'],['Gaming café','Arcade']];
+let Y=null;
+function yNew(){const n=+$('yN').value,pair=pick(PLACES);Y={n,word:pair[0],close:pair[1],spy:Math.floor(Math.random()*n),i:0,mode:$('yMode').value};$('yPass').hidden=false;$('yTalk').hidden=true;$('yRev').hidden=true;yShow()}
+function yShow(){$('yWho').textContent=`Player ${Y.i+1}: take the device`;$('yWord').innerHTML=Y.i===Y.spy?(Y.mode==='none'?'🕵️ You are the SPY! Listen and blend in.':esc(Y.close)):esc(Y.word);$('yWord').hidden=true}
+hold($('yShow'),$('yWord'));
+document.addEventListener('click',e=>{const t=e.target;
+  if(t.id==='yNew')yNew();
+  if(t.id==='yNext'){Y.i++;if(Y.i<Y.n)yShow();else{$('yPass').hidden=true;$('yTalk').hidden=false;$('yFirst').textContent=`Player ${1+Math.floor(Math.random()*Y.n)} starts. Say ONE clue each, go round twice.`;$('yT').textContent='3:00'}}
+  if(t.id==='yGo')countdown($('yT'),180,()=>{$('yT').textContent='Vote!'});
+  if(t.id==='yVote'){$('yRev').hidden=false;$('yRev').innerHTML=`<h3>Point at who you think the spy is… 3, 2, 1!</h3><button class="go" id="yShowSpy">Reveal the spy</button>`}
+  if(t.id==='yShowSpy'){$('yRev').innerHTML=`<div class="card"><span class="k">THE SPY WAS</span><div class="big">Player ${Y.spy+1}</div><div style="font-size:20px">The place was <b>${esc(Y.word)}</b>${Y.mode==='close'?` (the spy had <b>${esc(Y.close)}</b>)`:''}</div></div><p class="hint">Caught the spy? Everyone else gets a point. Spy not caught — or guessed the place? Spy gets 3 points.</p>`}
+});
+
+/* ---------- FRONT DESK SHOWDOWN (live, two phones) ---------- */
+const DEALS={flight:[['Seat','Middle (next to friend)','You HATE middle seats'],['Class','Economy','You think Economy is beneath you'],['Meal','Kids meal','You are insulted by kids meals'],['Bags','No bags','You can NOT travel without luggage']],
+ hotel:[['Floor','Low floor','Low floors scare you (burglars!)'],['Meals','Room only','You refuse to stay without food'],['Room','Standard','A Standard room is an insult'],['Allergy','Feather pillows','Feathers make you sneeze for hours']],
+ resto:[['Table','Outside','You hate eating outside (bugs!)'],['Dessert','No dessert','Dessert is the only reason you came'],['Drink','Water','Water is boring — never give you water'],['Cooking','Well done','Well done meat makes you cry']]};
+const TWISTS=['Oh wait — I just remembered something!','Actually, my mum just texted me…','Hold on, I forgot to tell you…','One more thing, and it\'s VERY important…'];
+const FD={room:null,base:null,code:'',role:'desk',desk:'flight',name:'',r:null,form:{},mood:0,pat:100,off:0,score:{},hidden:false,rated:0,live:false,peers:{},lastForm:''};
+try{const o=JSON.parse(localStorage.getItem('fd')||'{}');FD.name=o.name||'';FD.role=o.role||'desk';FD.desk=o.desk||'flight';FD.code=o.code||'';FD.score=o.score||{}}catch(e){}
+const fdSave=()=>{try{localStorage.setItem('fd',JSON.stringify({name:FD.name,role:FD.role,desk:FD.desk,code:FD.code,score:FD.score}))}catch(e){}};
+const fdNow=()=>Date.now()+FD.off;
+const ROUND_MS=180000,TWIST_MS=60000;
+function fdLobby(){
+  $('fdName').value=FD.name;$('fdCode').value=FD.code;
+  $('fdRole').innerHTML=[['desk','Desk worker'],['cust','Customer']].map(([k,n])=>`<button class="chip" data-fdrole="${k}" aria-pressed="${FD.role===k}">${n}</button>`).join('');
+  $('fdDeskPick').innerHTML=Object.entries(DESK).map(([k,d])=>`<button class="chip" data-fddesk="${k}" aria-pressed="${FD.desk===k}">${d.n}</button>`).join('');
+  fdConn();fdBoard();
+}
+function fdConn(){
+  const others=Object.values(FD.peers).filter(t=>Date.now()-t<7000).length;
+  $('fdConn').textContent=!FD.room?'No live connection on this phone. Claude only links phones for people invited by email: the host adds your email in Share (as Editor), then you open the page from that invite.':
+    others?`Linked ✓ ${others} other phone${others>1?'s':''} at table "${FD.code||'main'}".`:`Connected — waiting for another phone at table "${FD.code||'main'}". Both phones must use the same table code.`;
+}
+function fdBoard(){const e=Object.entries(FD.score).sort((a,b)=>b[1]-a[1]);$('fdBoard').innerHTML=e.length?e.map(([n,s],i)=>`<div class="li"><span>${i===0?'👑 ':''}${esc(n)}</span><b class="num">${s}</b></div>`).join(''):'<p class="hint">No rounds played yet.</p>'}
+async function fdJoin(){
+  if(!FD.base)return;const code=(FD.code||'main').toLowerCase().replace(/[^a-z0-9_.-]/g,'').slice(0,40)||'main';
+  try{if(FD.room&&FD.room.leave)await FD.room.leave()}catch(e){}
+  try{FD.room=await FD.base.join('fd-'+code)}catch(e){FD.room=FD.base}
+  FD.room.on('fd',fdMsg,()=>{});FD.peers={};fdConn();FD.room.emit('fd',{t:'hi'}).catch(()=>{});
+}
+let fdOpened=false;
+async function deskOpen(){fdLobby();if(fdOpened)return;fdOpened=true;let base=null;try{base=await claude.use('room')}catch(e){}FD.base=base;if(base)await fdJoin();fdConn()}
+function emitFd(d){if(FD.room)FD.room.emit('fd',{...d,hn:Date.now(),nm:FD.name}).catch(()=>{})}
+function newCard(desk){
+  const d=DESK[desk],cats=Object.keys(d.f),deals=DEALS[desk].filter(x=>cats.includes(x[0]));
+  const deal=pick(deals);const pool=shuffle(cats.filter(c=>c!==deal[0]));
+  const w={};pool.slice(0,4).forEach(k=>w[k]=pick(d.f[k]));
+  const tc=pool[4];const twist={cat:tc,val:pick(d.f[tc]),line:pick(TWISTS)};
+  return {desk,name:pick(['Mr. Pickles','Lady Sparkle','Captain Noodle','Dr. Waffles','Ms. Thunder','Sir Biscuit','Agent Mango','Professor Zoom','Grandma Rocket','Baron von Burger']),pers:pick(PERS),budget:pick(['tiny','normal','unlimited']),w,deal:{cat:deal[0],val:deal[1],txt:deal[2]},twist};
+}
+function fdStartRound(){
+  const card=newCard(FD.desk),now=Date.now();
+  FD.r={id:'r'+now.toString(36),card,start:now,deskName:FD.role==='desk'?FD.name:'',custName:FD.role==='cust'?FD.name:'',state:'play',form:{},by:FD.role};
+  FD.off=0;FD.pat=100;FD.mood=0;FD.form={};FD.rated=0;FD.hidden=false;FD.lastForm='';
+  emitFd({t:'start',r:fdPack()});fdRender();
+}
+function fdPack(){const r=FD.r;return {id:r.id,card:r.card,start:r.start,deskName:r.deskName,custName:r.custName,state:r.state,stars:r.stars||0,form:r.form,pat:FD.pat,conf:r.conf||0,by:r.by}}
+function fdMsg(m){
+  if(m.sameTab)return;FD.peers[m.peer]=Date.now();const d=m.data||{};fdConn();
+  if(d.t==='hi'){if(FD.r)emitFd({t:'start',r:fdPack()});return}
+  if(d.t==='start'&&d.r&&d.r.card&&DESK[d.r.card.desk]){
+    const mine=FD.r&&FD.r.id===d.r.id;
+    if(!mine){if(FD.r&&FD.r.start>d.r.start)return;FD.off=d.hn-Date.now();FD.r={...d.r};if(d.r.by==='desk'||d.r.by==='cust'){FD.role=d.r.by==='desk'?'cust':'desk';fdSave();fdLobby()}$('fdResP').hidden=true;FD.form=d.r.form||{};FD.pat=d.r.pat??100;FD.rated=0;FD.hidden=false;
+      if(FD.role==='desk')FD.r.deskName=FD.name;else FD.r.custName=FD.name;emitFd({t:'names',id:FD.r.id,role:FD.role});fdRender();return}
+    if(FD.role==='desk'&&!FD.r.custName&&d.nm)FD.r.custName=d.nm;if(FD.role==='cust'&&!FD.r.deskName&&d.nm)FD.r.deskName=d.nm;
+    return}
+  if(!FD.r||d.id!==FD.r.id)return;
+  if(d.nm){if(FD.role==='cust'&&d.t==='form'&&!FD.r.deskName)FD.r.deskName=d.nm;if(FD.role==='desk'&&(d.t==='pat'||d.t==='rate')&&!FD.r.custName)FD.r.custName=d.nm;fdHead()}
+  if(d.t==='names'){if(d.role==='desk')FD.r.deskName=d.nm||FD.r.deskName;else FD.r.custName=d.nm||FD.r.custName;fdHead();return}
+  if(d.t==='form'&&FD.role==='cust'){FD.form=d.form||{};FD.r.form=FD.form;if(d.conf&&FD.r.state==='play'){FD.r.state='rate';FD.r.conf=d.conf}fdRender();return}
+  if(d.t==='pat'&&FD.role==='desk'){FD.pat=+d.pat;if(d.out&&FD.r.state==='play'){FD.r.state='out'}fdPatBar();if(d.out)fdFinish(0);return}
+  if(d.t==='rate'&&FD.r.state!=='done'){if(typeof d.pat==='number')FD.pat=d.pat;FD.r.stars=+d.stars;fdFinish(+d.stars);return}
+}
+function fdHead(){const r=FD.r,c=r.card;$('fdHead').textContent=`${DESK[c.desk].n} desk · customer: ${c.name}`;$('fdWho').textContent=`Desk: ${r.deskName||'?'} · Customer: ${r.custName||'?'}`}
+function fdPatBar(){const p=Math.max(0,Math.min(100,FD.pat));$('fdPat').firstElementChild.style.width=p+'%';$('fdPat').classList.toggle('low',p<30)}
+function fdRender(){
+  const r=FD.r;$('fdRound').hidden=!r;if(!r)return;const c=r.card,isDesk=FD.role==='desk',d=DESK[c.desk];
+  fdHead();fdPatBar();
+  $('fdCardP').hidden=isDesk;$('fdMoodP').hidden=isDesk||r.state!=='play';
+  if(!isDesk){$('fdCard').hidden=FD.hidden;$('fdHide').textContent=FD.hidden?'Show card':'Hide card';
+    $('fdCard').innerHTML=`<span class="k">YOU ARE</span><div class="big">${esc(c.name)}</div><div><b>Personality:</b> ${esc(c.pers)}</div><div><b>Budget:</b> ${esc(c.budget)}</div><div><b>You want:</b><ul style="margin:6px 0 0;padding-left:1.2em">${Object.entries(c.w).map(([k,v])=>`<li>${esc(k)}: <b>${esc(v)}</b></li>`).join('')}</ul></div><div><b>Secret dealbreaker:</b> ${esc(c.deal.txt)} (${esc(c.deal.cat)}: ${esc(c.deal.val)}). If they give you that, react 😠!</div><div style="font-size:14px;opacity:.9">Only answer what they ask. Make them work for it!</div>`}
+  const twistOn=fdNow()-r.start>=TWIST_MS&&r.state==='play'||r.twistShown;
+  if(twistOn&&!r.twistShown)r.twistShown=1;
+  $('fdTwist').innerHTML=twistOn&&r.state==='play'?(isDesk?`<div class="fd-alert">🔔 The customer has something new to tell you — listen!</div>`:`<div class="fd-alert">🔔 NEW DEMAND — say it now: "${esc(c.twist.line)} I also need ${esc(c.twist.cat)}: ${esc(c.twist.val)}!"</div>`):'';
+  $('fdFormH').textContent=isDesk?'Booking system — fill it in as they talk':'Live view of what the desk worker is booking';
+  $('fdForm').innerHTML=Object.entries(d.f).map(([k,opts])=>{let cls='fd-cat'+(isDesk?'':' mirror');
+    if(r.state==='done'){const want=c.w[k]??(c.twist.cat===k?c.twist.val:null);if(want!=null)cls+=FD.form[k]===want?' hit':' miss';else if(k===c.deal.cat&&FD.form[k]===c.deal.val)cls+=' miss'}
+    return `<div class="${cls}"><b>${esc(k)}</b><div class="chips">${opts.map(o=>`<button class="chip" data-fdset="${esc(k)}|${esc(o)}" aria-pressed="${FD.form[k]===o}" ${isDesk&&r.state==='play'?'':'tabindex="-1"'}>${esc(o)}</button>`).join('')}</div></div>`}).join('');
+  $('fdConfirmRow').hidden=!isDesk||r.state!=='play';
+  $('fdRateP').hidden=!(r.state==='rate'&&!isDesk);
+  $('fdStars').innerHTML=[1,2,3,4,5].map(n=>`<button data-fdstar="${n}" aria-label="${n} stars">⭐</button>`).join('');
+  if(r.state==='rate'&&isDesk&&$('fdResP').hidden){$('fdResP').hidden=false;$('fdResP').innerHTML='<h3>Booking sent — waiting for the customer\'s rating…</h3>'}
+  if(r.state==='play'){$('fdResP').hidden=true}
+}
+function fdScore(stars){
+  const r=FD.r,c=r.card,f=FD.form,rows=[];let tot=0;
+  for(const [k,v] of Object.entries(c.w)){const ok=f[k]===v;rows.push([`${k}: ${v}`,ok?100:0,ok]);if(ok)tot+=100}
+  const tw=f[c.twist.cat]===c.twist.val;rows.push([`Surprise demand — ${c.twist.cat}: ${c.twist.val}`,tw?150:0,tw]);if(tw)tot+=150;
+  if(f[c.deal.cat]===c.deal.val){rows.push([`Dealbreaker! Gave them ${c.deal.cat}: ${c.deal.val}`,-250,false]);tot-=250}
+  const extra=Object.keys(f).filter(k=>!(k in c.w)&&k!==c.twist.cat&&k!==c.deal.cat).length;if(extra){rows.push([`Guessed ${extra} thing${extra>1?'s':''} they never asked for`,-20*extra,false]);tot-=20*extra}
+  rows.push([`Customer rating ${'⭐'.repeat(stars)||'— walked out'}`,stars*50,stars>=3]);tot+=stars*50;
+  const pb=Math.round(Math.max(0,FD.pat))*2;rows.push(['Patience left',pb,pb>0]);tot+=pb;
+  return {rows,tot:Math.max(0,tot)};
+}
+function fdFinish(stars){
+  const r=FD.r;if(r.state==='done')return;r.state='done';r.stars=stars;const s=fdScore(stars);
+  const who=r.deskName||'Desk worker';FD.score[who]=(FD.score[who]||0)+s.tot;fdSave();fdBoard();
+  $('fdResP').hidden=false;$('fdResP').innerHTML=`<h3>${stars?`${esc(who)} scored ${s.tot} points!`:`The customer stormed out! ${esc(who)} scored ${s.tot}.`}</h3>${s.rows.map(([a,b,ok])=>`<div class="res-row"><span>${ok?'✅':'❌'} ${esc(a)}</span><b class="num ${b<0?'badc':''}">${b>0?'+':''}${b}</b></div>`).join('')}<div class="row" style="margin-top:12px"><button class="go" data-fdswap>Swap roles & next customer</button></div>`;
+  fdRender();
+}
+setInterval(()=>{
+  const r=FD.r;if(!r||!fdOpened)return;const el=fdNow()-r.start;
+  const left=Math.max(0,Math.ceil((ROUND_MS-el)/1000));$('fdT').textContent=r.state==='play'?mmss(left):r.state==='done'?'Done':'0:00';
+  if(r.state==='play'&&el>=TWIST_MS&&!r.twistShown)fdRender();
+  if(FD.role==='cust'&&r.state==='play'){
+    FD.pat=Math.max(0,Math.min(100,100-el/ROUND_MS*100+FD.mood));fdPatBar();
+    const out=FD.pat<=0||left<=0;if(out){r.state='out';emitFd({t:'pat',id:r.id,pat:0,out:1});fdFinish(0);return}
+  }
+},500);
+setInterval(()=>{const r=FD.r;if(!r||!FD.room)return;
+  if(FD.role==='cust'){if(r.state==='play')emitFd({t:'pat',id:r.id,pat:Math.round(FD.pat)});if(r.state==='done'&&r.stars)emitFd({t:'rate',id:r.id,stars:r.stars,pat:Math.round(FD.pat)});if(r.state==='done'&&!r.stars)emitFd({t:'pat',id:r.id,pat:0,out:1})}
+  else{emitFd({t:'form',id:r.id,form:FD.form,conf:r.state!=='play'?1:0})}
+  if(r.by===FD.role&&r.state==='play')emitFd({t:'start',r:fdPack()});
+},1000);
+let fdFormT=null;
+document.addEventListener('click',e=>{const t=e.target;let el;
+  if(el=t.closest('[data-fdrole]')){FD.role=el.dataset.fdrole;fdSave();fdLobby();if(FD.r)fdRender();return}
+  if(el=t.closest('[data-fddesk]')){FD.desk=el.dataset.fddesk;fdSave();fdLobby();return}
+  if(t.id==='fdStart'){if(!FD.name.trim()){$('fdConn').textContent='Type your name first!';$('fdName').focus();return}$('fdResP').hidden=true;fdStartRound();return}
+  if(t.id==='fdHide'){FD.hidden=!FD.hidden;fdRender();return}
+  if(el=t.closest('[data-mood]')){if(!FD.r||FD.r.state!=='play')return;FD.mood+=+el.dataset.mood;FD.mood=Math.min(FD.mood,30);el.animate&&el.animate([{transform:'scale(1.3)'},{transform:'none'}],200);return}
+  if(el=t.closest('[data-fdset]')){if(FD.role!=='desk'||!FD.r||FD.r.state!=='play')return;const [k,v]=el.dataset.fdset.split('|');if(FD.form[k]===v)delete FD.form[k];else FD.form[k]=v;fdRender();clearTimeout(fdFormT);fdFormT=setTimeout(()=>emitFd({t:'form',id:FD.r.id,form:FD.form,conf:0}),150);return}
+  if(t.id==='fdConfirm'){if(!FD.r||FD.r.state!=='play')return;FD.r.state='rate';emitFd({t:'form',id:FD.r.id,form:FD.form,conf:1});fdRender();if(!FD.room)fdSolo();return}
+  if(el=t.closest('[data-fdstar]')){if(!FD.r||FD.r.state!=='rate')return;const n=+el.dataset.fdstar;FD.pat=Math.round(FD.pat);emitFd({t:'rate',id:FD.r.id,stars:n,pat:FD.pat});fdFinish(n);return}
+  if(t.closest('[data-fdswap]')){FD.role=FD.role==='desk'?'cust':'desk';fdSave();fdLobby();FD.r=null;$('fdRound').hidden=true;$('fdResP').hidden=true;$('fdT').textContent='3:00';
+    if(FD.role==='desk'||true)fdStartRound();return}
+});
+function fdSolo(){/* one phone: the same person rates on this screen */$('fdRateP').hidden=false}
+document.addEventListener('input',e=>{const id=e.target.id;if(id==='fdName'){FD.name=e.target.value.trim();fdSave()}if(id==='fdCode'){FD.code=e.target.value.trim();fdSave();clearTimeout(FD.jt);FD.jt=setTimeout(fdJoin,600)}});
+setInterval(()=>{if(fdOpened&&!$('g-desk').hidden)fdConn()},3000);
+
+/* ---------- TOWN LIFE (hidden roles, live, 2-6 phones, the host's phone runs the town) ---------- */
+const TL_JOBS={
+ cop:{n:'Cop',at:'police',work:'Patrol the streets',pay:25,info:'Everyone knows you are the Cop. Find out who the secret Burglar is and arrest them!'},
+ burglar:{n:'Burglar',at:'bank',work:'',pay:0,info:'SECRET! Pretend to be your cover job. Pickpocket people, raid homes, crack the bank vault — without getting caught.'},
+ shop:{n:'Shop Owner',at:'shop',work:'Stack the shelves',pay:30,info:'Sell gadgets to players and earn money. Help the Cop find the Burglar!'},
+ chef:{n:'Chef',at:'cafe',work:'Cook a meal',pay:35,info:'Sell meals to players and earn money. Help the Cop find the Burglar!'},
+ doctor:{n:'Doctor',at:'hosp',work:'Treat patients',pay:35,info:'Heal hurt players (they pay you). Help the Cop find the Burglar!'},
+ taxi:{n:'Taxi Driver',at:'any',work:'Drive around town',pay:20,info:'Give players rides (they pay). Help the Cop find the Burglar!'}
+};
+const TL_ORDER=['cop','burglar','shop','chef','doctor','taxi'];
+const TL_COL=['#2a8bf2','#d6402a','#0b7d70','#c25e00','#7a3fd1','#b8569a'];
+const TL_ACTS=['Act like you just won the lottery!','Act like a cop chasing a robber in slow motion!','You are a celebrity arriving in town — make an entrance!','Pretend you just saw a zombie!','Sell an imaginary product to everyone in 20 seconds!','Act like your house is on fire!','Be a TV reporter announcing the latest town gossip!','Act like a chef whose food just exploded!','Pretend you are a robot running out of battery!','Act totally innocent… even though you are hiding something!'];
+const TL_TYPES=[['cafe','Café'],['bank','Bank'],['shop','Shop'],['hosp','Hospital'],['police','Police Station'],['plain','Plain room']];
+const TL_DEF_ROOMS=[{nm:'Café',ty:'cafe'},{nm:'Bank',ty:'bank'},{nm:'Shop',ty:'shop'},{nm:'Police Station',ty:'police'},{nm:'Hospital',ty:'hosp'},{nm:'Room F',ty:'plain'},{nm:'Room G',ty:'plain'},{nm:'Room H',ty:'plain'}];
+const TL_GAME_MS=600000;
+const tlPid=(()=>{try{let p=localStorage.getItem('tl-pid2');if(!p){p='p'+Math.random().toString(36).slice(2,9);localStorage.setItem('tl-pid2',p)}return p}catch(e){return 'p'+Math.random().toString(36).slice(2,9)}})();
+const TL={base:null,room:null,code:'',name:'',isHost:false,S:null,off:0,acts:[],seq:0,lobby:{},peers:{},opened:false,modal:null,seenPend:{},err:'',showRole:false,rooms:TL_DEF_ROOMS.slice(0,4).map(r=>({...r}))};
+try{const o=JSON.parse(localStorage.getItem('tl')||'{}');TL.name=o.name||'';TL.code=o.code||'';if(Array.isArray(o.rooms)&&o.rooms.length>=2)TL.rooms=o.rooms.slice(0,8).map(r=>({nm:String(r.nm||'Room').slice(0,20),ty:TL_TYPES.some(t=>t[0]===r.ty)?r.ty:'plain'}))}catch(e){}
+const tlSave=()=>{try{localStorage.setItem('tl',JSON.stringify({name:TL.name,code:TL.code,rooms:TL.rooms}))}catch(e){}};
+const tlNow=()=>TL.isHost?Date.now():Date.now()+TL.off;
+const eff=p=>p.job==='burglar'?p.cover:p.job;
+function tlPlaces(){const S=TL.S,R=(S&&S.R)||TL.rooms;const out=R.map((r,i)=>['r'+i,r.nm,r.ty]);if(S&&S.P)for(const [pid,p] of Object.entries(S.P))out.push(['h:'+pid,`${p.nm}'s home`,'home']);return out}
+const tlTypeOf=k=>String(k).startsWith('h:')?'home':(tlPlaces().find(p=>p[0]===k)||[0,0,'plain'])[2];
+const tlRoomOf=ty=>(tlPlaces().find(p=>p[2]===ty)||[null])[0];
+const tlHas=ty=>!!tlRoomOf(ty);
+const plName=k=>(tlPlaces().find(p=>p[0]===k)||[k,k])[1];
+const tlJobAt=job=>{const j=TL_JOBS[job];return (j.at!=='any'&&tlHas(j.at))?j.at:'any'};
+const homeOf=pid=>'h:'+pid;
+function tlEmit(d){if(TL.db)tlDbEmit(d);if(TL.room)TL.room.emit('tl',d).catch(e=>{TL.err=(d.t||'')+':'+(e&&e.code);if(e&&e.code==='not_permitted')TL.err='This account is not allowed to play: the host must invite it in Share as Editor.';tlDiag()})}
+function tlDiag(){$('tlDiag').textContent=`GitHub + Supabase · diagnostics: live ${TL.room?'yes':'no'}${TL.db?' + backup':''} · ${TL.isHost?'running the town':'player'} · phones heard ${Object.values(TL.peers).filter(t=>Date.now()-t<60000).length} · waiting actions ${TL.acts.length}${TL.err?' · '+TL.err:''}`}
+function roleSet(n){return TL_ORDER.slice(0,Math.max(2,Math.min(6,n)))}
+
+/* ---------- lobby ---------- */
+function tlLobbyRender(){
+  $('tlName').value=TL.name;$('tlCode').value=TL.code;
+  const ppl=Object.values(TL.lobby).filter(p=>Date.now()-p.t<60000);const n=ppl.length+1;
+  const rs=roleSet(n);
+  $('tlJobs').innerHTML=`<b>${n} player${n>1?'s':''} → jobs: ${rs.map(r=>TL_JOBS[r].n).join(', ')}</b>`;
+  $('tlJobInfo').textContent=n<2?'You need at least 2 phones. With 3: Cop, Shop Owner and a secret Burglar.':'Jobs are SECRET and handed out when the game starts (only the Cop is public). The Burglar gets a fake cover job to pretend with.';
+  $('tlNRooms').value=String(TL.rooms.length);
+  if(!(document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.tlrn!=null))$('tlRoomsEd').innerHTML=TL.rooms.map((r,i)=>`<div class="row" style="gap:6px;flex-wrap:nowrap"><input data-tlrn="${i}" value="${esc(r.nm)}" maxlength="20" aria-label="Room ${i+1} name" placeholder="Room ${i+1}"><select data-tlrt="${i}" aria-label="Room ${i+1} type">${TL_TYPES.map(t=>`<option value="${t[0]}" ${r.ty===t[0]?'selected':''}>${t[1]}</option>`).join('')}</select></div>`).join('');
+  $('tlLobbyPlayers').innerHTML=[{nm:TL.name||'You',me:1},...ppl].map((p,i)=>`<span class="av" style="background:${TL_COL[i%6]}">${esc(p.nm||'?')}${p.me?' (you)':''}</span>`).join('');
+  $('tlConn').textContent=(!TL.room&&TL.db)?(ppl.length?`Linked through the backup connection ✓ ${ppl.length} other player${ppl.length>1?'s':''} at table "${TL.code||'main'}". (Can be 1–2 seconds slower.)`:`Backup connection on — waiting for other phones at table "${TL.code||'main'}".`):!TL.room?'No live connection on this phone. Claude only links phones for people invited by email: the host adds your email in Share (as Editor), then you open the page from that invite.':
+    ppl.length?`Linked ✓ ${ppl.length} other player${ppl.length>1?'s':''} at table "${TL.code||'main'}". One person presses Start.`:`Connected — waiting for other phones at table "${TL.code||'main'}" (everyone must type the same table code).`;
+  tlDiag();
+}
+async function tlJoin(){
+  if(!TL.base)return;const code=(TL.code||'main').toLowerCase().replace(/[^a-z0-9_.-]/g,'').slice(0,40)||'main';
+  try{if(TL.room&&TL.room!==TL.base&&TL.room.leave)await TL.room.leave()}catch(e){}
+  try{TL.room=await TL.base.join('tl-'+code)}catch(e){TL.room=TL.base}
+  TL.room.on('tl',tlMsg,e=>{TL.err='listen:'+(e&&e.code);tlDiag()});tlHello();tlLobbyRender();
+}
+function tlHello(){tlEmit({t:'hi',pid:tlPid,nm:TL.name||'Player'})}
+async function townOpen(){tlLobbyRender();if(TL.opened){tlRender();return}TL.opened=true;let b=null,db=null;try{[b,db]=await Promise.all([claude.use('room'),claude.use('db')])}catch(e){}TL.base=b;TL.dbBase=db;if(db)tlDbJoin();if(b)await tlJoin();tlLobbyRender()}
+/* ---- backup link through shared storage, for phones without the live connection ---- */
+const tlKey=()=>'tl_'+((TL.code||'main').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,30)||'main');
+let tlUnsub=[],tlStW=0,tlStT=null,tlLastActs='';
+function tlDbJoin(){
+  tlUnsub.forEach(f=>{try{f()}catch(e){}});tlUnsub=[];TL.db=TL.dbBase;TL.lobby={};TL.peers={};const k=tlKey(),db=TL.db;
+  tlUnsub.push(db.collection(k+'_lobby').onSnapshot(q=>{for(const d of q.docs){const v=d.data()||{};if(d.id===tlPid||typeof v.t!=='number')continue;if(Math.abs(Date.now()-v.t)<90000&&v.nm){TL.lobby[d.id]={nm:String(v.nm||'Player').slice(0,16),t:Date.now()};TL.peers[d.id]=Date.now()}}tlLobbyRender()},e=>{TL.err='lobby:'+(e&&e.code);tlDiag()}));
+  tlUnsub.push(db.doc(k+'/state').onSnapshot(sn=>{const v=sn.exists?sn.data():null;if(!v||!v.s)return;if(v.s.g&&TL.S&&TL.isHost&&v.s.g===TL.S.g)return;tlMsg({sameTab:false,peer:'db-host',data:{t:'s',s:v.s,hn:v.hn}})},e=>{TL.err='state:'+(e&&e.code);tlDiag()}));
+  tlUnsub.push(db.collection(k+'_acts').onSnapshot(q=>{if(!TL.isHost)return;for(const d of q.docs){if(d.id===tlPid)continue;const v=d.data()||{};for(const a of (Array.isArray(v.acts)?v.acts:[]))tlMsg({sameTab:false,peer:'db-'+d.id,data:a})}},()=>{}));
+  tlDbEmit({t:'hi',pid:tlPid,nm:TL.name||'Player'});
+}
+function tlDbEmit(d){
+  const db=TL.db,k=tlKey();if(!db)return;const fail=e=>{TL.err='save:'+(e&&e.code)+(e&&e.code==='invalid_argument'?' (this account can\'t save — invite it as Editor in Share)':'');tlDiag()};
+  if(d.t==='hi'){db.doc(k+'_lobby/'+tlPid).set({nm:d.nm,t:Date.now()}).catch(fail);return}
+  if(d.t==='s'){const go=()=>{tlStW=Date.now();tlStT=null;db.doc(k+'/state').set({s:TL.S,hn:Date.now()}).catch(fail)};if(Date.now()-tlStW>1000)go();else if(!tlStT)tlStT=setTimeout(go,1000);return}
+  if(d.t==='a'){const j=JSON.stringify(TL.acts);if(j===tlLastActs)return;tlLastActs=j;db.doc(k+'_acts/'+tlPid).set({acts:TL.acts}).catch(fail);return}
+}
+let tlHiN=0;setInterval(()=>{tlHiN++;if(TL.opened&&(TL.room||TL.db)&&!(TL.S&&TL.S.on)){if(TL.room)TL.room.emit('tl',{t:'hi',pid:tlPid,nm:TL.name||'Player'}).catch(()=>{});if(TL.db&&tlHiN%3===0)tlDbEmit({t:'hi',pid:tlPid,nm:TL.name||'Player'})}if(TL.opened&&!$('tlLobby').hidden)tlLobbyRender()},2000);
+
+/* ---------- host: the town ---------- */
+function newPlayer(nm,job,i){return {nm:String(nm||'Player').slice(0,16),job,cover:null,pl:'',m:300,st:0,jail:0,hurt:0,lw:0,cd:0,ci:i%6,mis:null,c:{earn:0,sell:0,heal:0,ride:0,steal:0,arrest:0,pay:0},misNext:0,caught:0,notes:[]}}
+function tlStart(){
+  const now=Date.now();const pids=[tlPid,...Object.entries(TL.lobby).filter(([,p])=>Date.now()-p.t<60000).map(([k])=>k)];
+  if(pids.length<2){$('tlConn').textContent='You need at least 2 phones in the lobby to start.';return}
+  const roles=shuffle(roleSet(pids.length));const P={};
+  pids.forEach((pid,i)=>{const nm=pid===tlPid?TL.name:TL.lobby[pid].nm;P[pid]=newPlayer(nm,roles[i],i);P[pid].pl=homeOf(pid);P[pid].misNext=now+10000+Math.random()*10000});
+  const covers=roles.filter(r=>r!=='cop'&&r!=='burglar');for(const p of Object.values(P))if(p.job==='burglar')p.cover=covers.length?pick(covers):'shop';
+  TL.isHost=true;TL.off=0;TL.acts=[];TL.showRole=false;
+  TL.S={g:now,on:1,sa:now,ea:now+TL_GAME_MS,R:TL.rooms.map(r=>({nm:r.nm||'Room',ty:r.ty})),P,pend:[],ev:null,evNext:now+80000,actp:null,actNext:now+60000,log:[`🏙️ Town Life started with ${pids.length} players. One of you is a secret BURGLAR…`],ak:{}};
+  tlPublish(true);tlRender();
+}
+const tlLog=s=>{TL.S.log=[s,...TL.S.log].slice(0,8)};
+const note=(p,txt)=>{p.notes=[{t:Date.now(),txt},...(p.notes||[])].slice(0,3)};
+function misOf(p){
+  const now=Date.now(),rooms=tlPlaces().filter(x=>x[2]!=='home'&&x[0]!==p.pl);
+  const gen=[['goto','',40000,{gold:50}],['pay','Pay someone 20 coins within 60 seconds',60000,{star:1}],['earn','Earn 80 coins by working within 70 seconds',70000,{gold:60}]];
+  const role={cop:['arrest','Catch the Burglar within 2 minutes',120000,{star:2}],burglar:['steal','Steal 2 times within 2 minutes without getting caught',120000,{gold:120}],doctor:['heal','Heal someone within 90 seconds',90000,{star:1}],chef:['sell','Sell 2 meals within 90 seconds',90000,{star:1}],shop:['sell','Sell 2 gadgets within 90 seconds',90000,{star:1}],taxi:['ride','Give 2 rides within 90 seconds',90000,{star:1}]};
+  let m=Math.random()<.5?role[p.job]:pick(gen);if(p.job==='burglar'&&Math.random()<.3)m=role[p.cover]||m;
+  const need={earn:80,sell:2,ride:2,steal:2}[m[0]]||1;const place=m[0]==='goto'&&rooms.length?pick(rooms)[0]:null;
+  return {k:m[0],txt:m[0]==='goto'?`Be in ${plName(place)} within 40 seconds`:m[1],until:now+m[2],rew:m[3],base:m[0]==='goto'?0:p.c[m[0]]||0,need,place};
+}
+function hostTick(){
+  const S=TL.S,now=Date.now();if(!S)return;if(!S.on){if(now-S.ea<60000)tlPublish(true);return}let ch=false;
+  if(now>=S.ea){S.on=0;for(const p of Object.values(S.P))if(p.job==='burglar'&&!p.caught){p.m+=150;tlLog(`🦹 The Burglar ${p.nm} got away! +150`)}tlLog('⏰ Time is up!');tlPublish(true);return}
+  for(const p of Object.values(S.P)){
+    if(p.jail&&now>=p.jail){p.jail=0;tlLog(`🔓 ${p.nm} is out of jail.`);ch=true}
+    if(p.hurt&&now>=p.hurt){p.hurt=0;ch=true}
+    if(p.mis){const m=p.mis;const done=m.k==='goto'?p.pl===m.place:(p.c[m.k]||0)-m.base>=m.need;
+      if(done){if(m.rew.gold)p.m+=m.rew.gold;if(m.rew.star)p.st+=m.rew.star;note(p,'✅ Secret mission complete!');p.mis=null;p.misNext=now+15000;ch=true}
+      else if(now>=m.until){p.mis=null;p.misNext=now+12000;ch=true}}
+    else if(now>=p.misNext){p.mis=misOf(p);ch=true}
+  }
+  for(const pd of [...S.pend])if(now>=pd.exp){resolvePend(pd,null);ch=true}
+  if(S.ev&&now>=S.ev.until){endEvent();ch=true}
+  if(!S.ev&&now>=S.evNext&&now<S.ea-20000){startEvent();ch=true}
+  if(S.actp&&now>=S.actp.until){const a=S.actp,p=S.P[a.pid];if(p){p.st+=a.votes.length;tlLog(`🎭 ${p.nm} got ${a.votes.length} star${a.votes.length===1?'':'s'} for acting!`)}S.actp=null;S.actNext=now+110000+Math.random()*40000;ch=true}
+  if(!S.actp&&now>=S.actNext&&Object.keys(S.P).length>1&&now<S.ea-35000){S.actp={pid:pick(Object.keys(S.P)),txt:pick(TL_ACTS),until:now+30000,votes:[]};ch=true}
+  tlPublish(ch);
+}
+function startEvent(){
+  const S=TL.S,now=Date.now();const k=pick(['tornado','zombie','power',...(tlHas('shop')?['sale']:[])]);
+  const hosp=tlRoomOf('hosp'),pol=tlRoomOf('police');
+  const tz=`your home${hosp?' or '+plName(hosp):''}`,zz=[pol,hosp].filter(Boolean).map(plName).join(' or ')||'your home';
+  const txt={tornado:`🌪️ TORNADO! Get to ${tz} within 25 seconds or you get hurt!`,zombie:`🧟 ZOMBIE NIGHT! Hide in ${zz} within 25 seconds or lose 40 coins!`,power:'🔌 POWER CUT! Nobody can work for 20 seconds.',sale:`🛍️ FLASH SALE! Everyone who gets to ${plName(tlRoomOf('shop'))} in 20 seconds wins 30 coins!`}[k];
+  S.ev={k,txt,until:now+(k==='power'||k==='sale'?20000:25000),safe:k==='tornado'?[hosp].filter(Boolean):k==='zombie'?[pol,hosp].filter(Boolean):k==='sale'?[tlRoomOf('shop')]:[]};tlLog(txt);
+}
+function endEvent(){
+  const S=TL.S,now=Date.now(),e=S.ev;S.ev=null;S.evNext=now+90000+Math.random()*40000;
+  for(const [pid,p] of Object.entries(S.P)){const atHome=p.pl===homeOf(pid);
+    if(e.k==='tornado'&&!atHome&&!e.safe.includes(p.pl)&&!p.jail){p.hurt=now+45000;p.m=Math.max(0,p.m-30);tlLog(`🤕 ${p.nm} got caught in the tornado!`)}
+    if(e.k==='zombie'&&!(e.safe.length?e.safe.includes(p.pl):atHome)&&!p.jail){p.m=Math.max(0,p.m-40);tlLog(`🧟 Zombies got ${p.nm}! −40 coins`)}
+    if(e.k==='sale'&&e.safe.includes(p.pl)){p.m+=30;tlLog(`🛍️ ${p.nm} grabbed the sale! +30`)}
+  }
+}
+function robbed(br){
+  const S=TL.S;br.c.steal++;
+  const cop=Object.values(S.P).find(p=>p.job==='cop');const inn=Object.values(S.P).filter(p=>p.job!=='cop'&&p.job!=='burglar');
+  if(cop&&inn.length&&Math.random()<.5){const x=pick(inn);note(cop,`🔎 CLUE: the Burglar is NOT ${x.nm}.`)}
+}
+const CONTEST=['arrest'];
+function resolvePend(pd,resp){
+  const S=TL.S,fr=S.P[pd.fr],to=S.P[pd.to];S.pend=S.pend.filter(x=>x.id!==pd.id);if(!fr||!to)return;
+  const ok=resp&&resp.ok;
+  if(pd.k==='arrest'){
+    if(ok){tlLog(`🏃 ${to.nm} escaped from the Cop!`);return}
+    if(to.job==='burglar'){to.caught++;to.jail=Date.now()+45000;const pol=tlRoomOf('police');if(pol)to.pl=pol;const f=Math.floor(to.m/2);to.m-=f;fr.m+=f;fr.st+=2;fr.c.arrest++;tlLog(`🚔 CAUGHT! ${to.nm} was the BURGLAR! 45 seconds in jail, half their coins go to the Cop.`)}
+    else{fr.st=Math.max(0,fr.st-1);to.m+=50;tlLog(`😬 The Cop arrested ${to.nm} — but they're innocent! Cop −1 star, ${to.nm} +50.`)}return}
+  if(!ok){note(fr,`🙅 ${to.nm} said no.`);return}
+  const sellerJob=eff(fr);const price={heal:40,sell:sellerJob==='shop'?40:30,ride:30}[pd.k];
+  if(to.m<price){note(fr,`💸 ${to.nm} can't afford it.`);return}
+  to.m-=price;fr.m+=price;fr.c[pd.k]=(fr.c[pd.k]||0)+1;fr.c.earn+=price;
+  if(pd.k==='heal'){to.hurt=0;tlLog(`🩺 ${fr.nm} healed ${to.nm}.`)}
+  if(pd.k==='sell')tlLog(`🛒 ${fr.nm} sold ${sellerJob==='shop'?'a gadget':'a meal'} to ${to.nm}.`);
+  if(pd.k==='ride'){const d=tlPlaces().some(p=>p[0]===resp.dest)?resp.dest:'r0';to.pl=d;fr.pl=d;tlLog(`🚕 ${fr.nm} drove ${to.nm} to ${plName(d)}.`)}
+}
+function tlApply(pid,a){
+  const S=TL.S;if(!S||!S.on)return;const p=S.P[pid];if(!p||!a)return;const now=Date.now();
+  if(a.k==='move'){if(p.jail)return;if(tlPlaces().some(x=>x[0]===a.to))p.pl=a.to;return}
+  if(a.k==='work'){const job=eff(p);const j=TL_JOBS[job];if(p.jail||p.hurt||(S.ev&&S.ev.k==='power')||now-p.lw<6000)return;
+    const at=tlJobAt(job);if(at==='any'?tlTypeOf(p.pl)==='home':tlTypeOf(p.pl)!==at)return;p.lw=now;if(!a.ok)return;p.m+=j.pay;p.c.earn+=j.pay;return}
+  if(a.k==='rob'&&p.job==='burglar'){if(p.jail||now<p.cd)return;
+    if(a.what==='vault'){if(tlTypeOf(p.pl)!=='bank'||!a.ok){p.cd=now+5000;return}p.cd=now+45000;p.m+=120;tlLog('🚨 BANK ALARM! Someone cracked the vault!');robbed(p);return}
+    if(a.what==='house'){const owner=Object.entries(S.P).find(([k])=>homeOf(k)===p.pl);if(!owner||owner[0]===pid){return}const o=owner[1];if(o.pl===p.pl||!a.ok){p.cd=now+5000;return}
+      p.cd=now+30000;const amt=Math.min(100,Math.floor(o.m*.3));o.m-=amt;p.m+=amt;tlLog(`🏠 Someone broke into ${o.nm}'s home!`);note(o,`🏠 Your home was robbed! −${amt} coins`);robbed(p);return}
+    if(a.what==='pick'){const t=S.P[a.to];if(!t||t.pl!==p.pl||tlTypeOf(p.pl)==='home')return;p.cd=now+20000;
+      if(Math.random()<.65){const amt=Math.min(60,Math.floor(t.m*.25));t.m-=amt;p.m+=amt;note(t,`💸 Someone pickpocketed you! −${amt} coins`);tlLog(`💸 Someone was pickpocketed in ${plName(p.pl)}!`);robbed(p)}
+      else note(t,'👀 You felt someone trying to pickpocket you!');return}
+    return}
+  if(a.k==='int'){const t=S.P[a.to];if(!t||a.to===pid||p.jail||t.jail||p.pl!==t.pl||tlTypeOf(p.pl)==='home')return;const job=eff(p);
+    const allowed={pay:1,arrest:p.job==='cop',heal:job==='doctor',sell:job==='chef'||job==='shop',ride:job==='taxi'}[a.kind];if(!allowed)return;
+    if(a.kind==='pay'){if(p.m<20)return;p.m-=20;t.m+=20;p.c.pay++;note(t,`🤝 ${p.nm} paid you 20 coins.`);return}
+    if(S.pend.some(x=>x.to===a.to||x.fr===pid))return;
+    S.pend.push({id:'q'+now.toString(36)+Math.random().toString(36).slice(2,4),k:a.kind,fr:pid,to:a.to,exp:now+(CONTEST.includes(a.kind)?7000:15000)});return}
+  if(a.k==='resp'){const pd=S.pend.find(x=>x.id===a.id&&x.to===pid);if(pd)resolvePend(pd,{ok:!!a.ok,dest:a.dest});return}
+  if(a.k==='vote'){const ap=S.actp;if(ap&&ap.pid!==pid&&!ap.votes.includes(pid))ap.votes.push(pid);return}
+}
+let tlLastPub=0,tlPubT=null;
+function tlPublish(force){
+  tlRender();if(!TL.isHost||!TL.room)return;
+  const go=()=>{tlLastPub=Date.now();tlPubT=null;tlEmit({t:'s',s:TL.S,hn:Date.now()})};
+  if(force||Date.now()-tlLastPub>900){if(Date.now()-tlLastPub>150)go();else if(!tlPubT)tlPubT=setTimeout(go,160)}
+}
+setInterval(()=>{if(TL.isHost)hostTick()},1000);
+
+/* ---------- messages ---------- */
+function tlMsg(m){
+  if(m.sameTab)return;TL.peers[m.peer]=Date.now();const d=m.data||{};
+  if(d.t==='hi'&&typeof d.pid==='string'){TL.lobby[d.pid]={nm:String(d.nm||'Player').slice(0,16),t:Date.now()};return}
+  if(d.t==='s'&&d.s&&typeof d.s.g==='number'){
+    if(TL.isHost){if(d.s.g>TL.S.g){TL.isHost=false}else return}
+    if(TL.S&&d.s.g<TL.S.g)return;
+    if(!TL.S||TL.S.g!==d.s.g)TL.showRole=false;
+    TL.off=d.hn-Date.now();TL.S=d.s;const ack=d.s.ak?+d.s.ak[tlPid]||0:0;TL.acts=TL.acts.filter(a=>a.n>ack&&a.g===d.s.g);tlRender();return}
+  if(d.t==='a'&&TL.isHost&&TL.S&&d.g===TL.S.g&&typeof d.pid==='string'&&typeof d.n==='number'){
+    if(d.n===(TL.S.ak[d.pid]||0)+1){tlApply(d.pid,d.a);TL.S.ak[d.pid]=d.n;tlPublish(true)}else if(d.n<=(TL.S.ak[d.pid]||0))tlPublish(false);return}
+}
+function tlAct(a){
+  if(!TL.S||!TL.S.on)return;
+  if(TL.isHost){tlApply(tlPid,a);tlPublish(true);return}
+  TL.seq++;const x={t:'a',a,n:TL.seq,g:TL.S.g,pid:tlPid};TL.acts=[...TL.acts,x].slice(-25);tlEmit(x);
+  if(a.k==='move'&&TL.S.P[tlPid]&&!TL.S.P[tlPid].jail){TL.S.P[tlPid].pl=a.to;tlRender()}
+}
+setInterval(()=>{if(!TL.isHost)for(const x of TL.acts)tlEmit(x)},1200);
+
+/* ---------- screen ---------- */
+const mmssMs=ms=>mmss(Math.max(0,Math.ceil(ms/1000)));
+function scoreOf(p){return p.m+p.st*100}
+function tlRender(){
+  const S=TL.S;if(S&&S.on&&!TL.isHost&&tlNow()>=S.ea+3000)S.on=0;
+  const inGame=!!(S&&S.P&&S.P[tlPid]);
+  $('tlLobby').hidden=inGame&&S.on;$('tlGame').hidden=!(inGame&&S.on);
+  if(S&&!S.on&&inGame){$('tlEnd').hidden=false;const r=Object.values(S.P).sort((a,b)=>scoreOf(b)-scoreOf(a));const br=Object.values(S.P).find(p=>p.job==='burglar');
+    $('tlEnd').innerHTML=`<h3>🏆 ${esc(r[0].nm)} wins the town!</h3>${br?`<p style="font-size:18px">The secret Burglar was <b>${esc(br.nm)}</b> (pretending to be ${esc(TL_JOBS[br.cover].n)}) — ${br.caught?'caught '+br.caught+' time'+(br.caught>1?'s':'')+'!':'never caught!'}</p>`:''}<div class="list">${r.map((p,i)=>`<div class="li"><span>${i+1}. ${esc(p.nm)} · <b>${esc(TL_JOBS[p.job].n)}</b></span><b class="num">${p.m} coins + ${p.st}⭐ = ${scoreOf(p)}</b></div>`).join('')}</div><p class="hint">Score = coins + 100 per star. Press Start above for a new game — jobs get shuffled.</p>`;
+    $('tlLobby').hidden=false;tlLobbyRender();tlModalClose();return}
+  $('tlEnd').hidden=true;if(!inGame||!S.on){tlModalClose();return}
+  const me=S.P[tlPid],now=tlNow(),job=eff(me),j=TL_JOBS[job];
+  $('tlT').textContent=mmssMs(S.ea-now);
+  $('tlMe').textContent=me.nm;$('tlMoney').textContent=me.m;$('tlStars').textContent=me.st;$('tlScore').textContent=scoreOf(me);
+  const b=[];
+  b.push(TL.showRole?`<button class="tl-ban ${me.job==='burglar'?'chaos':'good'}" data-tlrole style="width:100%;text-align:left;border:0;cursor:pointer">${me.job==='burglar'?`🦹 You are the secret BURGLAR! Pretend to be the ${TL_JOBS[me.cover].n}.`:`Your job: ${TL_JOBS[me.job].n}`}<small>${esc(TL_JOBS[me.job].info)} · tap to hide</small></button>`:`<button class="tl-ban mis" data-tlrole style="width:100%;text-align:left;border:0;cursor:pointer;background:#13202f">🔒 Tap to see your SECRET job (don't let others see!)</button>`);
+  for(const n of (me.notes||[]))if(now-n.t<12000)b.push(`<div class="tl-ban ${n.txt.startsWith('🔎')?'mis':n.txt.startsWith('✅')||n.txt.startsWith('🤝')?'good':'bad'}">${esc(n.txt)}</div>`);
+  if(me.jail)b.push(`<div class="tl-ban bad">🚔 You're in JAIL for ${mmssMs(me.jail-now)}<small>You can't do anything until you're out.</small></div>`);
+  if(me.hurt)b.push(`<div class="tl-ban bad">🤕 You're HURT (${mmssMs(me.hurt-now)})<small>You can't work. Find a Doctor, or wait.</small></div>`);
+  if(S.ev)b.push(`<div class="tl-ban chaos">${esc(S.ev.txt)}<small>${mmssMs(S.ev.until-now)} left</small></div>`);
+  if(S.actp){const a=S.actp,ap=S.P[a.pid];if(a.pid===tlPid)b.push(`<div class="tl-ban act">🎭 YOUR TURN TO ACT — out loud, now!<small style="font-size:17px;font-weight:700">${esc(a.txt)}</small><small>${mmssMs(a.until-now)} left · ${a.votes.length} vote${a.votes.length===1?'':'s'}</small></div>`);
+    else b.push(`<div class="tl-ban act">🎭 ${esc(ap?ap.nm:'Someone')} is acting: “${esc(a.txt)}”<small>${mmssMs(a.until-now)} left</small><div style="margin-top:8px">${a.votes.includes(tlPid)?'<b>You voted ⭐</b>':'<button data-tlvote style="background:#fff;color:#b8569a;border-color:#fff">Great acting ⭐</button>'}</div></div>`)}
+  if(me.mis)b.push(`<div class="tl-ban mis">🤫 SECRET MISSION: ${esc(me.mis.txt)}<small>${mmssMs(me.mis.until-now)} left · reward ${me.mis.rew.gold?me.mis.rew.gold+' coins':''}${me.mis.rew.star?'⭐'.repeat(me.mis.rew.star):''}${me.mis.k!=='goto'?' · progress '+Math.min(me.mis.need,(me.c[me.mis.k]||0)-me.mis.base)+'/'+me.mis.need:''}</small></div>`);
+  $('tlBans').innerHTML=b.join('');
+  const cop=(pid,p)=>p.job==='cop'?' 👮':'';
+  $('tlMap').innerHTML=tlPlaces().map(([k,n,ty])=>{const who=Object.entries(S.P).filter(([,p])=>p.pl===k);const sub=ty==='home'?(k===homeOf(tlPid)?'Your bedroom — safe':'Someone\'s bedroom'):ty==='plain'?'':(TL_TYPES.find(t=>t[0]===ty)||['',''])[1];
+    return `<button class="pl" data-tlgo="${k}" aria-pressed="${me.pl===k}"><b>${esc(n)}</b>${sub?`<small>${sub}</small>`:''}<span class="who">${who.map(([pid,p])=>`<span class="av" style="background:${TL_COL[p.ci]}">${esc(p.nm)}${pid===tlPid?' (you)':''}${cop(pid,p)}${p.hurt?' 🤕':''}${p.jail?' 🔒':''}</span>`).join('')}</span></button>`}).join('');
+  const atHome=tlTypeOf(me.pl)==='home';
+  const here=atHome?[]:Object.entries(S.P).filter(([pid,p])=>pid!==tlPid&&p.pl===me.pl);
+  $('tlHereH').textContent=atHome?(me.pl===homeOf(tlPid)?'You are at your home — nobody can touch you here':`You are in ${plName(me.pl)}`):`Here with you in ${plName(me.pl)}`;
+  const busy=S.pend.some(x=>x.fr===tlPid);const robWait=me.job==='burglar'&&me.cd>now;
+  $('tlHere').innerHTML=here.length?here.map(([pid,p])=>{const btn=(k,l,dis)=>`<button data-tlint="${pid}|${k}" ${me.jail||p.jail||busy||dis?'disabled':''}>${l}</button>`;
+    const acts=[btn('pay','Pay 20 🤝')];if(me.job==='cop')acts.push(btn('arrest','Arrest 🚔'));if(job==='doctor')acts.push(btn('heal','Heal 🩺'));if(job==='chef')acts.push(btn('sell','Sell a meal 🍔'));if(job==='shop')acts.push(btn('sell','Sell a gadget 📱'));if(job==='taxi')acts.push(btn('ride','Offer a ride 🚕'));
+    if(me.job==='burglar')acts.push(`<button data-tlpick="${pid}" ${me.jail||p.jail||robWait?'disabled':''} style="border-style:dashed">Pickpocket 🤏</button>`);
+    return `<div class="row"><span class="av" style="background:${TL_COL[p.ci]}">${esc(p.nm)}${cop(pid,p)}${p.hurt?' 🤕':''}</span>${acts.join('')}</div>`}).join(''):`<p class="hint">${atHome?'Walk somewhere and tap it on the map to meet people.':'Nobody else is here right now.'}</p>`;
+  if(busy)$('tlHere').insertAdjacentHTML('beforeend','<p class="hint">Waiting for them to answer…</p>');
+  const at=tlJobAt(job);const canWork=at==='any'?!atHome:tlTypeOf(me.pl)===at;
+  let w=canWork?`<button class="go" data-tlwork ${me.jail||me.hurt||(S.ev&&S.ev.k==='power')?'disabled':''}>${j.work} (+${j.pay})</button>`:`<span class="hint" style="margin:0">${at==='any'?'Go to any room except a home':'Go to '+esc(plName(tlRoomOf(at)))} to work as ${j.n}.</span>`;
+  if(me.job==='burglar'){
+    const owner=Object.entries(S.P).find(([k])=>homeOf(k)===me.pl&&k!==tlPid);
+    if(tlTypeOf(me.pl)==='bank')w+=`<button data-tlrob="vault" ${me.jail||robWait?'disabled':''} style="border-style:dashed">Crack the vault 🔓 (+120)</button>`;
+    if(owner)w+=`<button data-tlrob="house" ${me.jail||robWait||owner[1].pl===me.pl?'disabled':''} style="border-style:dashed">Raid this home 🏠</button>`;
+    if(robWait)w+=`<span class="hint" style="margin:0">Lie low… next robbery in ${mmssMs(me.cd-now)}</span>`;
+  }
+  $('tlWorkRow').innerHTML=w;
+  $('tlLog').innerHTML=(S.log||[]).map(l=>`<div>${esc(l)}</div>`).join('');
+  tlPendModal();tlDiag();
+}
+/* ---------- pop-ups ---------- */
+function tlModalClose(){if(TL.modal&&TL.modal.timer)clearInterval(TL.modal.timer);TL.modal=null;$('tlModal').hidden=true}
+function tlPendModal(){
+  const S=TL.S;const pd=S.pend.find(x=>x.to===tlPid);
+  if(TL.modal&&TL.modal.kind==='work')return;
+  if(!pd){if(TL.modal&&TL.modal.kind==='pend')tlModalClose();return}
+  if(TL.modal&&TL.modal.id===pd.id)return;if(TL.seenPend[pd.id])return;
+  const fr=S.P[pd.fr];if(!fr)return;tlModalClose();
+  if(CONTEST.includes(pd.k)){
+    let taps=0;const need=12,end=Date.now()+5000;TL.modal={kind:'pend',id:pd.id};
+    $('tlBox').innerHTML=`<h3>🚔 The Cop is arresting you!</h3><p>Tap FAST to escape! ${need} taps in 5 seconds.</p><div class="big" id="tlTaps">0 / ${need}</div><button class="tap" id="tlTapBtn">TAP!</button>`;
+    $('tlModal').hidden=false;
+    const fin=ok=>{TL.seenPend[pd.id]=1;tlModalClose();tlAct({k:'resp',id:pd.id,ok})};
+    $('tlTapBtn').onclick=()=>{taps++;$('tlTaps').textContent=`${taps} / ${need}`;if(taps>=need)fin(true)};
+    TL.modal.timer=setInterval(()=>{if(Date.now()>=end)fin(false)},200);return}
+  TL.modal={kind:'pend',id:pd.id};
+  const sj=eff(fr);const price={heal:40,sell:sj==='shop'?40:30,ride:30}[pd.k];
+  const what={heal:'wants to heal you',sell:sj==='shop'?'wants to sell you a gadget':'wants to sell you a meal',ride:'offers you a taxi ride'}[pd.k];
+  $('tlBox').innerHTML=`<h3>${esc(fr.nm)} ${what}</h3><p>Price: <b>${price} coins</b></p>${pd.k==='ride'?`<p>Where to?</p><div class="chips" style="justify-content:center">${tlPlaces().filter(p=>p[2]!=='home').map(p=>`<button class="chip" data-tldest="${p[0]}">${esc(p[1])}</button>`).join('')}</div>`:`<div class="row" style="justify-content:center"><button class="go" data-tlyes>Yes, pay ${price}</button></div>`}<button data-tlno>No thanks</button>`;
+  $('tlModal').hidden=false;
+}
+function tlTapGame(title,sub,need,icon,done){
+  const end=Date.now()+6000;let taps=0;TL.modal={kind:'work'};
+  $('tlBox').innerHTML=`<h3>${title}</h3><p>${sub} Tap ${need} times in 6 seconds.</p><div class="big" id="tlTaps">0 / ${need}</div><button class="tap" id="tlTapBtn">${icon} TAP!</button>`;
+  $('tlModal').hidden=false;
+  const fin=ok=>{tlModalClose();done(ok);$('tlLog').insertAdjacentHTML('afterbegin',`<div><b>${ok?'Nice!':'Too slow — try again.'}</b></div>`)};
+  $('tlTapBtn').onclick=()=>{taps++;$('tlTaps').textContent=`${taps} / ${need}`;if(taps>=need)fin(true)};
+  TL.modal.timer=setInterval(()=>{if(Date.now()>=end)fin(false)},200);
+}
+setInterval(()=>{if(TL.opened&&TL.S&&TL.S.on&&!$('g-town').hidden){if(!TL.modal)tlRender();else $('tlT').textContent=mmssMs(TL.S.ea-tlNow())}},1000);
+document.addEventListener('click',e=>{const t=e.target;let el;
+  if(t.id==='tlStart'){if(!TL.name.trim()){$('tlConn').textContent='Type your name first!';$('tlName').focus();return}tlStart();return}
+  if(t.closest('[data-tlrole]')){TL.showRole=!TL.showRole;tlRender();return}
+  if(el=t.closest('[data-tlgo]')){tlAct({k:'move',to:el.dataset.tlgo});return}
+  if(t.closest('[data-tlwork]')){const me=TL.S.P[tlPid],job=eff(me);tlTapGame(TL_JOBS[job].work+'!','',8,{cop:'🚓',doctor:'💉',chef:'🍳',shop:'📦',taxi:'🚕'}[job]||'💪',ok=>tlAct({k:'work',ok}));return}
+  if(el=t.closest('[data-tlrob]')){const w=el.dataset.tlrob;tlTapGame(w==='vault'?'Crack the vault!':'Break into the home!','Quick, before anyone sees!',15,'🔓',ok=>tlAct({k:'rob',what:w,ok}));return}
+  if(el=t.closest('[data-tlpick]')){tlAct({k:'rob',what:'pick',to:el.dataset.tlpick});return}
+  if(el=t.closest('[data-tlint]')){const [to,kind]=el.dataset.tlint.split('|');tlAct({k:'int',to,kind});return}
+  if(t.closest('[data-tlvote]')){tlAct({k:'vote'});if(TL.S.actp&&!TL.S.actp.votes.includes(tlPid)&&!TL.isHost)TL.S.actp.votes.push(tlPid);tlRender();return}
+  if(t.closest('[data-tlyes]')||(el=t.closest('[data-tldest]'))||t.closest('[data-tlno]')){const id=TL.modal&&TL.modal.id;if(!id)return;TL.seenPend[id]=1;const ok=!t.closest('[data-tlno]');tlModalClose();tlAct({k:'resp',id,ok,dest:el?el.dataset.tldest:undefined});return}
+});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='tlNRooms'){const n=+t.value;while(TL.rooms.length<n)TL.rooms.push({...TL_DEF_ROOMS[TL.rooms.length]});TL.rooms.length=n;tlSave();tlLobbyRender()}if(t.dataset&&t.dataset.tlrt!=null){TL.rooms[+t.dataset.tlrt].ty=t.value;tlSave()}});
+document.addEventListener('input',e=>{const t=e.target,id=t.id;if(t.dataset&&t.dataset.tlrn!=null){TL.rooms[+t.dataset.tlrn].nm=t.value.slice(0,20);tlSave();return}if(id==='tlName'){TL.name=t.value.trim();tlSave();tlHello()}if(id==='tlCode'){TL.code=t.value.trim();tlSave();clearTimeout(TL.jt);TL.jt=setTimeout(()=>{if(TL.dbBase)tlDbJoin();if(TL.base)tlJoin()},600)}});
+
+route();
+}
+</script>
+</body>
+</html>
